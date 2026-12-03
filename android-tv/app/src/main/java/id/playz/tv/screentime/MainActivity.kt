@@ -53,6 +53,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         store = StateStore(this)
 
+        findViewById<TextView>(R.id.txtDeviceModeBadge)?.text =
+            if (detectDeviceType() == "tv") "ANDROID TV" else "PHONE / TABLET"
+
         findViewById<Button>(R.id.btnRefreshCode).setOnClickListener { requestNewPairCode() }
 
         findViewById<Button>(R.id.btnOverlayPermission).setOnClickListener {
