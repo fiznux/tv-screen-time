@@ -58,6 +58,9 @@ class ScreenTimeAccessibilityService : AccessibilityService() {
 
         val state = StateStore(this).loadState()
         if (state.isLocked) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            }
             LockOverlayManager(this).showLock(state.tvName)
         }
     }
