@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203i" />
+  <link rel="stylesheet" href="/styles.css?v=20261203l" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -435,18 +435,22 @@
         <button type="button" class="btn-close" data-close="modal-add-tv">✕</button>
       </div>
       <form id="form-add-tv" class="stack-form">
-        <label class="field">
+        <div class="field">
           <span>Device Type</span>
-          <select id="input-device-type" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
-            <option value="tv">📺 Android TV</option>
-            <option value="phone">📱 Android Phone / Tablet</option>
-          </select>
-        </label>
+          <input id="input-device-type" type="hidden" value="tv" />
+          <div class="setup-tabs" style="margin:0;" role="group" aria-label="Device Type">
+            <button type="button" class="setup-tab active" data-device-type="tv">Android TV</button>
+            <button type="button" class="setup-tab" data-device-type="phone">Phone / Tablet</button>
+          </div>
+        </div>
         <label class="field">
           <span>6-Digit Pairing Code (shown on device)</span>
           <div class="pair-code-row">
             <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input" />
-            <button type="button" id="btn-scan-qr" class="btn btn-ghost" title="Scan QR Code">📷 Scan QR</button>
+            <button type="button" id="btn-scan-qr" class="btn btn-ghost" title="Scan QR Code">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><path d="M14 14h3v3"/></svg>
+              <span>Scan QR</span>
+            </button>
           </div>
         </label>
         <div id="qr-scanner-box" class="qr-scanner-box hidden">
@@ -459,7 +463,7 @@
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
         </label>
         <button type="submit" class="btn btn-primary btn-block">Pair Device</button>
-        <button type="button" id="btn-add-modal-guide" class="btn btn-ghost btn-sm btn-block">📖 Need setup instructions for TV or Phone?</button>
+        <button type="button" id="btn-add-modal-guide" class="btn btn-ghost btn-sm btn-block">Need setup instructions?</button>
       </form>
     </div>
   </div>
@@ -752,6 +756,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203k"></script>
+  <script type="module" src="/app.js?v=20261203l"></script>
 </body>
 </html>

@@ -137,7 +137,7 @@ async function loadBootstrap() {
   if (pairCode) {
     el('input-pair-code').value = formatPairCode(pairCode);
     if (pairType === 'phone' || pairType === 'tv') {
-      el('input-device-type').value = pairType;
+      setSelectedDeviceType(pairType);
     }
     el('modal-add-tv').classList.remove('hidden');
   }
@@ -434,6 +434,19 @@ document.querySelectorAll('[data-close]').forEach((btn) => {
   });
 });
 
+function setSelectedDeviceType(type) {
+  const val = type === 'phone' ? 'phone' : 'tv';
+  const hidden = el('input-device-type');
+  if (hidden) hidden.value = val;
+  document.querySelectorAll('.setup-tab[data-device-type]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.deviceType === val);
+  });
+}
+
+document.querySelectorAll('.setup-tab[data-device-type]').forEach((btn) => {
+  btn.addEventListener('click', () => setSelectedDeviceType(btn.dataset.deviceType));
+});
+
 function formatPairCode(raw) {
   const digits = String(raw || '').replace(/\D/g, '').slice(0, 6);
   return digits.length > 3 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
@@ -484,8 +497,8 @@ function handleScannedQrText(raw) {
   if (code.length !== 6) return false;
 
   el('input-pair-code').value = formatPairCode(code);
-  if (type && el('input-device-type')) {
-    el('input-device-type').value = type;
+  if (type) {
+    setSelectedDeviceType(type);
   }
   stopQrScanner();
   el('input-tv-name')?.focus();
