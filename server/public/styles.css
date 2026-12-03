@@ -27,11 +27,13 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -966,63 +968,6 @@ textarea:focus {
 }
 
 /* ── Mobile Responsive & Bottom-Sheet Optimization ── */
-@media (max-width: 820px) {
-  .wa-hero {
-    grid-template-columns: 1fr;
-    padding: 26px 20px;
-  }
-  .wa-steps-grid,
-  .wa-features-grid {
-    grid-template-columns: 1fr;
-  }
-  .nav-link {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .app-shell {
-    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
-  }
-  .topbar {
-    top: 8px;
-    padding: 8px 12px;
-    margin-bottom: 16px;
-  }
-  .dash-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .dash-actions .btn {
-    width: 100%;
-  }
-  .tv-grid {
-    grid-template-columns: 1fr;
-  }
-  .modal {
-    align-items: flex-end;
-    padding: 0;
-  }
-  .modal-card {
-    max-width: 100%;
-    border-radius: 24px 24px 0 0;
-    padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
-  }
-  .wa-hero-ctas .btn {
-    width: 100%;
-  }
-  .wa-cta-banner {
-    padding: 24px 20px;
-  }
-  .wa-cta-banner .btn {
-    width: 100%;
-  }
-  .wa-contact-card {
-    grid-template-columns: 1fr;
-    padding: 24px 18px;
-  }
-}
-
 /* ── Support / Contact Form ── */
 .wa-contact-card {
   background: #ffffff;
@@ -1199,13 +1144,6 @@ textarea:focus {
   font-size: 15px;
 }
 
-@media (max-width: 820px) {
-  .setup-guides-grid,
-  .pricing-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ── Pricing & Dummy Checkout ── */
 .billing-toggle {
   display: inline-flex;
@@ -1338,4 +1276,88 @@ textarea:focus {
 .checkout-summary strong {
   font-size: 18px;
   color: var(--primary);
+}
+
+/* ── Consolidated Mobile & Tablet Responsive Rules (always last) ── */
+@media (max-width: 860px) {
+  .wa-hero,
+  .wa-steps-grid,
+  .wa-features-grid,
+  .setup-guides-grid,
+  .pricing-grid,
+  .wa-contact-card {
+    grid-template-columns: 1fr;
+  }
+  .wa-hero {
+    padding: 28px 20px;
+    gap: 24px;
+  }
+  .nav-link {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    top: 8px;
+    padding: 8px 10px;
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+  .brand {
+    flex: 1;
+    min-width: 0;
+  }
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+  .brand-title {
+    font-size: 13.5px;
+  }
+  .brand-sub {
+    font-size: 11px;
+  }
+  .landing-nav .btn-sm {
+    padding: 7px 11px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .dash-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dash-actions .btn {
+    width: 100%;
+  }
+  .tv-grid {
+    grid-template-columns: 1fr;
+  }
+  .modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-card {
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+  }
+  .wa-hero-ctas .btn,
+  .wa-cta-banner .btn {
+    width: 100%;
+  }
+  .wa-cta-banner {
+    padding: 24px 20px;
+  }
+  .wa-step-card,
+  .wa-feature-card,
+  .setup-guide-card,
+  .pricing-card,
+  .wa-contact-card {
+    padding: 22px 18px;
+  }
 }
