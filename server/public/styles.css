@@ -983,6 +983,119 @@ textarea:focus {
   color: var(--text);
 }
 
+.account-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px 4px 5px;
+  min-height: 40px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.account-pill-btn:hover {
+  background: #ebedf0;
+}
+
+.account-pill-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet-action-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.sheet-action-btn:hover {
+  background: #ebedf0;
+}
+
+.sheet-action-btn:active {
+  transform: scale(0.99);
+}
+
+.sheet-action-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sheet-action-accent {
+  background: #e7f8ee;
+  border-color: rgba(0, 128, 105, 0.22);
+  color: var(--primary);
+}
+
+.sheet-action-danger {
+  color: var(--danger);
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.18);
+}
+
+.btn-icon-more {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-icon-more:hover {
+  background: #ebedf0;
+  color: var(--text);
+}
+
+.tv-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tv-controls-primary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tv-controls-primary .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .tv-controls {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1028,6 +1141,18 @@ textarea:focus {
   border-radius: 22px;
   padding: 20px;
   box-shadow: 0 24px 60px rgba(17, 27, 33, 0.2);
+  animation: sheetIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .modal-head {

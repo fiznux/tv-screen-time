@@ -159,6 +159,7 @@ function updateProfileUI(user, role) {
 
   if (el('profile-name')) el('profile-name').textContent = name;
   if (el('profile-email')) el('profile-email').textContent = email;
+  if (el('profile-short-name')) el('profile-short-name').textContent = String(name || 'Account').split(' ')[0];
 
   const roleEl = el('profile-role');
   if (roleEl) {
@@ -166,17 +167,21 @@ function updateProfileUI(user, role) {
     roleEl.classList.toggle('hidden', !role);
   }
 
-  const img = el('profile-avatar');
-  const fallback = el('profile-avatar-fallback');
-  if (pic && img) {
-    img.src = pic;
-    img.classList.remove('hidden');
-    fallback?.classList.add('hidden');
-  } else {
-    img?.classList.add('hidden');
-    if (fallback) {
-      fallback.textContent = String(name || 'P').trim().charAt(0).toUpperCase();
-      fallback.classList.remove('hidden');
+  const pairs = [
+    [el('profile-avatar'), el('profile-avatar-fallback')],
+    [el('account-modal-avatar'), el('account-modal-avatar-fallback')]
+  ];
+  for (const [img, fallback] of pairs) {
+    if (pic && img) {
+      img.src = pic;
+      img.classList.remove('hidden');
+      fallback?.classList.add('hidden');
+    } else {
+      img?.classList.add('hidden');
+      if (fallback) {
+        fallback.textContent = String(name || 'P').trim().charAt(0).toUpperCase();
+        fallback.classList.remove('hidden');
+      }
     }
   }
 }
@@ -234,6 +239,19 @@ function getLiveRemaining(tv) {
   return tv.remainingSeconds || 0;
 }
 
+function svgIcon(name, size = 16) {
+  const paths = {
+    tv: '<rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+    phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+    dots: '<circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'
+  };
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
+}
+
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
@@ -261,41 +279,31 @@ function renderTvs() {
       <article class="tv-card ${tv.isLocked ? 'is-locked' : ''}" data-tv-id="${tv.id}">
         <div class="tv-card-top">
           <div>
-            <h3 class="tv-name">${isPhone ? '📱' : '📺'} ${escapeHtml(tv.name)}</h3>
+            <h3 class="tv-name">${svgIcon(isPhone ? 'phone' : 'tv', 17)}<span>${escapeHtml(tv.name)}</span></h3>
             <div class="tv-pills">
-              <span class="pill">${isPhone ? 'Phone' : 'TV'}</span>
-              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ Offline • ${formatLastSeen(tv.lastSeenAt)}`}</span>
-              <span class="pill">${tv.isAwake ? 'Awake' : 'Asleep'}</span>
-              ${tv.dailyLimitMinutes ? `<span class="pill online">📅 ${tv.dailyLimitMinutes}m/day @ ${String(tv.dailyResetHour ?? 6).padStart(2, '0')}:00</span>` : ''}
+              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ ${formatLastSeen(tv.lastSeenAt)}`}</span>
+              ${tv.dailyLimitMinutes ? `<span class="pill">${tv.dailyLimitMinutes}m/day • ${String(tv.dailyResetHour ?? 6).padStart(2, '0')}:00</span>` : ''}
               ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
               ${tv.isPaused ? '<span class="pill paused">Paused</span>' : ''}
             </div>
           </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-ghost btn-sm" data-action="rename" data-tv="${tv.id}" title="Rename Device">✏️</button>
-            <button class="btn btn-ghost btn-sm" data-action="schedule" data-tv="${tv.id}" title="Daily Schedule">📅</button>
-            <button class="btn btn-ghost btn-sm" data-action="screenshot" data-tv="${tv.id}" title="Take Screenshot">📸</button>
-            <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair Device">🗑️</button>
-          </div>
+          <button class="btn-icon-more" data-action="more" data-tv="${tv.id}" aria-label="More device options" title="More options">
+            ${svgIcon('dots', 18)}
+          </button>
         </div>
 
         <div class="tv-timer-box">
           <div class="tv-countdown" data-countdown="${tv.id}">${statusLabel}</div>
         </div>
 
-        <div class="tv-controls">
-          <button class="btn btn-primary btn-sm" data-action="start-10" data-tv="${tv.id}">10 min</button>
-          <button class="btn btn-ghost btn-sm" data-action="custom" data-tv="${tv.id}">Custom</button>
-          <button class="btn btn-ghost btn-sm" data-action="add-5" data-tv="${tv.id}">+5 min</button>
-        </div>
-
-        <div class="tv-controls-secondary">
-          <button class="btn btn-warning btn-sm" data-action="${tv.isPaused ? 'resume' : 'pause'}" data-tv="${tv.id}">
-            ${tv.isPaused ? '▶ Resume' : '⏸ Pause'}
+        <div class="tv-controls-primary">
+          <button class="btn btn-primary btn-sm" data-action="start-10" data-tv="${tv.id}">+10m</button>
+          <button class="btn btn-ghost btn-sm" data-action="${tv.isPaused ? 'resume' : 'pause'}" data-tv="${tv.id}">
+            ${svgIcon(tv.isPaused ? 'play' : 'pause', 14)}<span>${tv.isPaused ? 'Resume' : 'Pause'}</span>
           </button>
           ${tv.isLocked
-            ? `<button class="btn btn-success btn-sm" data-action="unlock" data-tv="${tv.id}">🔓 Unlock</button>`
-            : `<button class="btn btn-danger btn-sm" data-action="lock" data-tv="${tv.id}">🔒 Lock Now</button>`}
+            ? `<button class="btn btn-success btn-sm" data-action="unlock" data-tv="${tv.id}">${svgIcon('unlock', 14)}<span>Unlock</span></button>`
+            : `<button class="btn btn-danger btn-sm" data-action="lock" data-tv="${tv.id}">${svgIcon('lock', 14)}<span>Lock</span></button>`}
         </div>
       </article>
     `;
@@ -417,7 +425,11 @@ document.querySelectorAll('[data-google-signin]').forEach((btn) => {
   btn.addEventListener('click', signInWithGoogle);
 });
 
-el('btn-signout').addEventListener('click', () => signOut(auth));
+el('btn-account-menu')?.addEventListener('click', () => el('modal-account').classList.remove('hidden'));
+el('btn-signout').addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
+  signOut(auth);
+});
 
 el('household-select').addEventListener('change', (e) => openHousehold(e.target.value));
 
@@ -481,8 +493,12 @@ document.querySelectorAll('.setup-tab[data-family-tab]').forEach((tab) => {
   });
 });
 
-el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
+el('btn-members').addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
+  el('modal-family').classList.remove('hidden');
+});
 el('btn-open-support')?.addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
   if (currentUser?.email) {
     el('input-support-email').value = currentUser.email;
   }
@@ -784,13 +800,18 @@ el('btn-share-invite')?.addEventListener('click', async () => {
   window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener,noreferrer');
 });
 
-el('tv-grid').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
-  const action = btn.dataset.action;
-  const tvId = btn.dataset.tv;
+let activeSheetTvId = null;
 
+async function handleTvAction(action, tvId) {
   try {
+    if (action === 'more') {
+      activeSheetTvId = tvId;
+      const tv = tvs.find((t) => t.id === tvId);
+      el('device-actions-title').textContent = tv?.name || 'Device Options';
+      el('device-actions-sub').textContent = tv?.deviceType === 'phone' ? 'Android Phone / Tablet' : 'Android TV / Google TV';
+      el('modal-device-actions').classList.remove('hidden');
+      return;
+    }
     if (action === 'rename') {
       openRenameModal(tvId);
       return;
@@ -809,11 +830,11 @@ el('tv-grid').addEventListener('click', async (e) => {
       return;
     }
     if (action === 'unpair') {
-      if (!confirm('Remove this TV from your household?')) return;
+      if (!confirm('Remove this device from your household?')) return;
       await api(`/api/tvs/${encodeURIComponent(tvId)}`, { method: 'DELETE' });
       tvs = tvs.filter((t) => t.id !== tvId);
       renderTvs();
-      toast('TV removed');
+      toast('Device removed');
       return;
     }
 
@@ -823,16 +844,49 @@ el('tv-grid').addEventListener('click', async (e) => {
         ? { action: 'add', minutes: 5 }
         : { action };
 
-    const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
+    // Optimistic state update for instant tactile feel
     const idx = tvs.findIndex((t) => t.id === tvId);
-    if (idx >= 0) tvs[idx] = res.tv;
-    renderTvs();
+    const prevSnapshot = idx >= 0 ? { ...tvs[idx] } : null;
+    if (idx >= 0) {
+      if (action === 'lock') tvs[idx].isLocked = true;
+      else if (action === 'unlock') tvs[idx].isLocked = false;
+      else if (action === 'pause') tvs[idx].isPaused = true;
+      else if (action === 'resume') tvs[idx].isPaused = false;
+      renderTvs();
+    }
+
+    try {
+      const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+      if (idx >= 0) tvs[idx] = res.tv;
+      renderTvs();
+    } catch (err) {
+      if (idx >= 0 && prevSnapshot) {
+        tvs[idx] = prevSnapshot;
+        renderTvs();
+      }
+      throw err;
+    }
   } catch (err) {
     toast(err.message);
   }
+}
+
+el('tv-grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  handleTvAction(btn.dataset.action, btn.dataset.tv);
+});
+
+el('modal-device-actions')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-sheet-action]');
+  if (!btn || !activeSheetTvId) return;
+  const action = btn.dataset.sheetAction;
+  const tvId = activeSheetTvId;
+  el('modal-device-actions').classList.add('hidden');
+  handleTvAction(action, tvId);
 });
 
 el('form-custom-timer').addEventListener('submit', async (e) => {
@@ -1039,11 +1093,11 @@ el('btn-disable-schedule')?.addEventListener('click', async () => {
 let pendingPlanSelection = null;
 
 function updatePlanBadge(plan) {
-  const btn = el('btn-upgrade-plan');
-  if (!btn) return;
-  if (plan === 'lifetime') btn.textContent = '👑 Lifetime';
-  else if (plan === 'pro') btn.textContent = '💎 Pro Plan';
-  else btn.textContent = '💎 Upgrade';
+  const label = el('upgrade-plan-label');
+  if (!label) return;
+  if (plan === 'lifetime') label.textContent = 'Family Lifetime (Active)';
+  else if (plan === 'pro') label.textContent = 'Pro Plan (Active)';
+  else label.textContent = 'Upgrade to Lifetime';
 }
 
 const PLAN_PRICES = {
@@ -1070,7 +1124,10 @@ document.querySelectorAll('[data-select-plan]').forEach((btn) => {
   });
 });
 
-el('btn-upgrade-plan')?.addEventListener('click', () => openCheckoutModal('lifetime'));
+el('btn-upgrade-plan')?.addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
+  openCheckoutModal('lifetime');
+});
 
 el('checkout-plan-select')?.addEventListener('change', (e) => {
   el('checkout-total-amount').textContent = PLAN_PRICES[e.target.value] || 'Rp 199.000 once';
