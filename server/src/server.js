@@ -32,7 +32,7 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss: https://*.googleapis.com https://*.firebaseio.com https://tv-easy-control.firebaseapp.com; frame-src 'self' https://accounts.google.com https://tv-easy-control.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss: https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://auth-tv.playz.id https://tv-easy-control.firebaseapp.com; frame-src 'self' https://accounts.google.com https://auth-tv.playz.id https://tv-easy-control.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });
