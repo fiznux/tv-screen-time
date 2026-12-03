@@ -594,6 +594,21 @@ el('btn-copy-invite').addEventListener('click', async () => {
   toast('Invite link copied!');
 });
 
+el('btn-share-invite')?.addEventListener('click', async () => {
+  const url = el('invite-url-output').value;
+  if (!url) return;
+  const text = `Join "${activeHousehold?.name || 'our'}" Screen Time Control household to manage our TVs & devices together:`;
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'Join Family Household', text, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener,noreferrer');
+});
+
 el('tv-grid').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-action]');
   if (!btn) return;

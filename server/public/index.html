@@ -564,24 +564,42 @@
   <div id="modal-family" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Household Members &amp; Invites</h3>
+        <div>
+          <h3>Family Sharing</h3>
+          <span class="muted" style="font-size:12px;">Let your partner control all paired devices too</span>
+        </div>
         <button type="button" class="btn-close" data-close="modal-family">✕</button>
       </div>
-      <div id="family-members-list" class="members-list"></div>
-      <hr class="divider" />
-      <form id="form-invite" class="stack-form">
-        <label class="field">
-          <span>Invite Partner / Co-Parent (Optional Google Email)</span>
-          <input id="input-invite-email" type="email" placeholder="wife@gmail.com (or leave blank for link only)" />
-        </label>
-        <button type="submit" class="btn btn-primary btn-block">Create Invite Link</button>
-      </form>
-      <div id="invite-result-box" class="invite-result hidden">
-        <input id="invite-url-output" type="text" readonly />
-        <button id="btn-copy-invite" type="button" class="btn btn-sm btn-primary">Copy</button>
+
+      <div class="field" style="margin-bottom:6px;">
+        <span>Current Members</span>
       </div>
+      <div id="family-members-list" class="members-list"></div>
+
       <hr class="divider" />
-      <button id="btn-new-household" type="button" class="btn btn-ghost btn-block">+ Create Another Household</button>
+
+      <form id="form-invite" class="stack-form" style="margin-top:0;">
+        <label class="field">
+          <span>Invite Partner via Link</span>
+          <input id="input-invite-email" type="email" placeholder="partner@gmail.com (optional)" />
+        </label>
+        <p class="muted" style="margin:-6px 0 0; font-size:12px;">
+          Enter their Google email to restrict the link to them, or leave blank to create a link anyone in your family can use.
+        </p>
+        <button type="submit" class="btn btn-primary btn-block">Generate Invite Link</button>
+      </form>
+
+      <div id="invite-result-box" class="hidden" style="margin-top:12px;">
+        <p class="muted" style="margin:0 0 6px; font-size:12px;">Send this link to your partner (valid 7 days):</p>
+        <div class="invite-result" style="margin-top:0;">
+          <input id="invite-url-output" type="text" readonly />
+          <button id="btn-copy-invite" type="button" class="btn btn-sm btn-primary">Copy</button>
+          <button id="btn-share-invite" type="button" class="btn btn-sm btn-wa-green">Share</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+      <button id="btn-new-household" type="button" class="btn btn-ghost btn-sm btn-block">+ Create Another Household</button>
     </div>
   </div>
 
@@ -734,6 +752,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203j"></script>
+  <script type="module" src="/app.js?v=20261203k"></script>
 </body>
 </html>
