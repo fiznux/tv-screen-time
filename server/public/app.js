@@ -11,7 +11,7 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyAGkuQkFPy-4ssQ2B4VAMaFcNc_Yr1OhnY",
-  authDomain: "tv-easy-control.firebaseapp.com",
+  authDomain: "auth-tv.playz.id",
   projectId: "tv-easy-control",
   storageBucket: "tv-easy-control.firebasestorage.app",
   messagingSenderId: "586201655808",
