@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /icon.svg
+Allow: /og-image.svg
+Allow: /manifest.webmanifest
+Disallow: /api/
+Disallow: /ws/
+Disallow: /invite/
+
+Sitemap: https://tv.playz.id/sitemap.xml

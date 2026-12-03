@@ -2,14 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Screen Time Control — Manage Family TVs from Any Phone | tv.playz.id</title>
-  <meta name="description" content="Lock, pause, or set screen time timers on all your Android TVs from any phone browser. No phone app required — share control with your family in seconds." />
-  <meta property="og:title" content="Screen Time Control — Family TV Timer & Remote Lock" />
-  <meta property="og:description" content="Control every Android TV in your home from your phone browser. Pair in seconds with a 6-digit code." />
+  <meta name="apple-mobile-web-app-title" content="Screen Time Control" />
+  <meta name="application-name" content="Screen Time Control" />
+  <title>Screen Time Control — Parental Control &amp; Timer for Android TV &amp; Kids' Phones | tv.playz.id</title>
+  <meta name="description" content="Control Android TV and kids' phone screen time from any browser. Set daily limits, lock screens in one tap, share with your spouse, and view live previews with zero server image storage." />
+  <meta name="keywords" content="Android TV parental control, TV screen time timer, remote TV lock, kids phone screen time, family screen time control, Android TV timer app, parental control browser" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link rel="canonical" href="https://tv.playz.id/" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Screen Time Control" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://tv.playz.id/" />
+  <meta property="og:title" content="Screen Time Control — Parental Control &amp; Timer for Android TV &amp; Phones" />
+  <meta property="og:description" content="Control every Android TV and kid's Android phone in your home from your browser. Pair in seconds with a 6-digit code — no parent app needed." />
+  <meta property="og:image" content="https://tv.playz.id/og-image.svg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Screen Time Control — Manage Android TVs and Kids' Phones from Any Browser" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Screen Time Control — Parental Control &amp; Timer for Android TV &amp; Phones" />
+  <meta name="twitter:description" content="Set daily screen time limits, lock TVs and phones remotely, and sync with your spouse — straight from any phone browser." />
+  <meta name="twitter:image" content="https://tv.playz.id/og-image.svg" />
+
   <meta name="theme-color" content="#008069" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg?v=20261203w" />
   <link rel="apple-touch-icon" href="/icon.svg?v=20261203w" />
@@ -17,7 +39,80 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203w" />
+  <link rel="stylesheet" href="/styles.css?v=20261203x" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "Screen Time Control",
+        "url": "https://tv.playz.id/"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "Screen Time Control",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Android TV, Android, Web",
+        "url": "https://tv.playz.id/",
+        "image": "https://tv.playz.id/icon.svg",
+        "description": "Browser-based parental control and screen time timer for Android TVs and kids' Android phones with real-time lock, daily schedules, co-parent sync, and privacy-first live screenshots.",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free Plan",
+            "price": "0",
+            "priceCurrency": "IDR"
+          },
+          {
+            "@type": "Offer",
+            "name": "Family Lifetime (One-Time Payment)",
+            "price": "199000",
+            "priceCurrency": "IDR"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Do parents need to install an app on their phone?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Parents control everything straight from Safari, Chrome, or any mobile or desktop browser at tv.playz.id. Only the child's Android TV or Android phone runs the Screen Time Control client app."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on both Android TV and kids' Android phones or tablets?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The same client app automatically detects whether it is running on an Android TV / Google TV box or a touch-screen Android phone or tablet, and adapts its lock screen and setup checklist accordingly."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Are live TV screenshots stored on your servers?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Live screenshots are relayed directly to the parent's browser and cached locally in your browser's local storage. We do not keep screenshot images on our server database."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is there a monthly subscription?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. You can start free forever for 1 household and 1 device, or unlock unlimited devices, co-parent sharing, and live screenshots with a single one-time Family Lifetime payment."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -35,6 +130,7 @@
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#features" class="nav-link">Features</a>
         <a href="#pricing" class="nav-link">Pricing</a>
+        <a href="#faq" class="nav-link">FAQ</a>
         <a href="#contact" class="nav-link">Support</a>
         <button type="button" class="btn btn-wa-green btn-sm" data-google-signin>Sign in with Google</button>
       </nav>
@@ -342,6 +438,34 @@
       </section>
 
       <!-- Support & Contact Form -->
+      <!-- FAQ Section (SEO + Quick Answers) -->
+      <section id="faq" class="wa-section">
+        <div class="wa-section-head">
+          <span class="wa-eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+          <h2>Everything parents ask before starting</h2>
+          <p>Quick answers about Android TV pairing, kids' phones, privacy, and pricing.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Do parents need to install an app on their phone?</summary>
+            <p>No. Parents control everything straight from Safari, Chrome, or any mobile or desktop browser at <strong>tv.playz.id</strong>. Only the child's Android TV or Android phone runs the Screen Time Control client app.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Does it work on both Android TV and kids' Android phones or tablets?</summary>
+            <p>Yes. The same app automatically detects whether it is installed on an Android TV / Google TV box or a touch-screen Android phone or tablet, and adapts its lock screen and setup guide.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Are live TV screenshots stored on your servers?</summary>
+            <p>No. Live screenshots are relayed directly to your browser and cached locally on your device. We never store screenshot images in our server database.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is there a monthly subscription?</summary>
+            <p>No. You can use the Free plan forever for 1 household and 1 device, or unlock unlimited devices, co-parent sharing, and live screenshots with a single one-time Family Lifetime payment.</p>
+          </details>
+        </div>
+      </section>
+
       <section id="contact" class="wa-contact-section">
         <div class="wa-contact-card">
           <div class="wa-contact-info">
@@ -389,7 +513,7 @@
     <!-- View 2: Sign In (for direct /invite/... or /?pair=... flows) -->
     <section id="view-signin" class="center-card hidden">
       <div class="hero-icon">🛡️</div>
-      <h1>Family TV Screen Time</h1>
+      <h2>Family TV Screen Time</h2>
       <p class="muted" id="signin-subtitle">
         Sign in with Google to manage all your Android TVs from any phone — no phone app needed.
       </p>

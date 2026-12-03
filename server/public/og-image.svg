@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Screen Time Control for Android TV and Kids Phones">
+  <!-- Flat cream background -->
+  <rect width="1200" height="630" fill="#FCF5EB" />
+  <!-- Top flat teal accent bar -->
+  <rect width="1200" height="14" fill="#008069" />
+
+  <!-- Left flat icon badge -->
+  <g transform="translate(96, 155)">
+    <rect width="320" height="320" rx="70" fill="#008069" />
+    <rect x="66" y="82" width="188" height="128" rx="22" fill="#FFFFFF" />
+    <rect x="81" y="97" width="158" height="98" rx="12" fill="#008069" />
+    <rect x="147" y="208" width="26" height="18" fill="#FFFFFF" />
+    <rect x="110" y="222" width="100" height="14" rx="7" fill="#FFFFFF" />
+    <circle cx="160" cy="146" r="34" fill="#25D366" />
+    <path d="M160 126 V146 H178" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Right editorial typography -->
+  <g font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <rect x="472" y="160" width="290" height="42" rx="21" fill="#E7FCEB" />
+    <circle cx="498" cy="181" r="6" fill="#25D366" />
+    <text x="514" y="187" font-size="17" font-weight="700" fill="#008069">NO PARENT APP NEEDED</text>
+
+    <text x="472" y="266" font-size="54" font-weight="800" fill="#111B21">Screen Time Control</text>
+    <text x="472" y="328" font-size="30" font-weight="600" fill="#008069">For Android TV &amp; Kids' Phones</text>
+
+    <text x="472" y="388" font-size="24" font-weight="500" fill="#54656F">Set daily timers, lock screens in one tap, and</text>
+    <text x="472" y="422" font-size="24" font-weight="500" fill="#54656F">sync with your spouse right from your browser.</text>
+
+    <rect x="472" y="458" width="214" height="46" rx="23" fill="#008069" />
+    <text x="579" y="488" text-anchor="middle" font-size="22" font-weight="700" fill="#FFFFFF">tv.playz.id</text>
+  </g>
+</svg>
