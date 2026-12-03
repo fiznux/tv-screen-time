@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203q" />
+  <link rel="stylesheet" href="/styles.css?v=20261203t" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -37,11 +37,25 @@
       </nav>
 
       <div id="user-area" class="user-area hidden">
-        <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
-        <button id="btn-upgrade-plan" class="btn btn-wa-green btn-sm" title="Plan & Billing">💎 Free Plan</button>
-        <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
-        <button id="btn-open-support" class="btn btn-ghost btn-sm" title="Need Help?">💬 Help</button>
-        <button id="btn-signout" class="btn btn-ghost btn-sm" title="Sign Out">Sign Out</button>
+        <div id="profile-strip" class="profile-strip">
+          <img id="profile-avatar" class="profile-avatar hidden" alt="Profile" referrerpolicy="no-referrer" />
+          <div id="profile-avatar-fallback" class="profile-avatar-fallback">U</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <strong id="profile-name">Parent</strong>
+              <span id="profile-role" class="pill online hidden">owner</span>
+            </div>
+            <div id="profile-email" class="profile-email"></div>
+          </div>
+          <button id="btn-signout" class="btn btn-ghost btn-sm profile-signout" title="Sign Out">Sign Out</button>
+        </div>
+
+        <div class="user-actions-bar">
+          <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
+          <button id="btn-upgrade-plan" class="btn btn-wa-green btn-sm" title="Plan & Billing">💎 Free Plan</button>
+          <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
+          <button id="btn-open-support" class="btn btn-ghost btn-sm" title="Need Help?">💬 Help</button>
+        </div>
       </div>
     </header>
 
@@ -791,6 +805,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203s"></script>
+  <script type="module" src="/app.js?v=20261203t"></script>
 </body>
 </html>

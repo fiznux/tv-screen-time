@@ -122,6 +122,7 @@ async function loadBootstrap() {
   const me = await api('/api/me');
   households = me.households || [];
 
+  updateProfileUI(me.user, null);
   el('user-area').classList.remove('hidden');
 
   if (households.length === 0) {
@@ -151,10 +152,40 @@ async function loadBootstrap() {
   }
 }
 
+function updateProfileUI(user, role) {
+  const name = user?.name || currentUser?.displayName || (user?.email || currentUser?.email || 'Parent').split('@')[0];
+  const email = user?.email || currentUser?.email || '';
+  const pic = user?.picture || currentUser?.photoURL || '';
+
+  if (el('profile-name')) el('profile-name').textContent = name;
+  if (el('profile-email')) el('profile-email').textContent = email;
+
+  const roleEl = el('profile-role');
+  if (roleEl) {
+    roleEl.textContent = role || '';
+    roleEl.classList.toggle('hidden', !role);
+  }
+
+  const img = el('profile-avatar');
+  const fallback = el('profile-avatar-fallback');
+  if (pic && img) {
+    img.src = pic;
+    img.classList.remove('hidden');
+    fallback?.classList.add('hidden');
+  } else {
+    img?.classList.add('hidden');
+    if (fallback) {
+      fallback.textContent = String(name || 'P').trim().charAt(0).toUpperCase();
+      fallback.classList.remove('hidden');
+    }
+  }
+}
+
 async function openHousehold(slug) {
   const data = await api(`/api/households/${encodeURIComponent(slug)}`);
   activeHousehold = data.household;
   tvs = data.tvs || [];
+  updateProfileUI(null, activeHousehold.role);
 
   if (window.location.pathname !== `/${slug}`) {
     window.history.replaceState({}, '', `/${slug}`);

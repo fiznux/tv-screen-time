@@ -132,9 +132,81 @@ body.is-landing .topbar {
 .user-area {
   display: flex;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-actions-bar {
+  display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  justify-content: flex-end;
+}
+
+.profile-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.profile-avatar,
+.profile-avatar-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.profile-avatar {
+  object-fit: cover;
+}
+
+.profile-avatar-fallback {
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.profile-meta {
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.profile-name-row strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+}
+
+.profile-email {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}
+
+.profile-signout {
+  min-height: 32px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  background: #ffffff !important;
 }
 
 .household-select {
@@ -1636,16 +1708,34 @@ textarea:focus {
   body:not(.is-landing) .user-area {
     width: 100%;
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  body:not(.is-landing) .profile-strip {
+    width: 100%;
+    border-radius: 14px;
+    padding: 8px 10px;
+  }
+  body:not(.is-landing) .profile-meta {
+    flex: 1;
+  }
+  body:not(.is-landing) .profile-name-row strong,
+  body:not(.is-landing) .profile-email {
+    max-width: none;
+  }
+  body:not(.is-landing) .user-actions-bar {
+    width: 100%;
+    display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    justify-content: stretch;
   }
-  body:not(.is-landing) .user-area .household-select {
+  body:not(.is-landing) .user-actions-bar .household-select {
     flex: 1 1 100%;
     max-width: 100%;
   }
-  body:not(.is-landing) .user-area .btn-sm {
-    flex: 1 1 auto;
+  body:not(.is-landing) .user-actions-bar .btn-sm {
+    flex: 1 1 0;
     padding: 8px 10px;
     font-size: 12px;
     min-height: 38px;
