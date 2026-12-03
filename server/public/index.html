@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203u" />
+  <link rel="stylesheet" href="/styles.css?v=20261203v" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -295,12 +295,8 @@
       <section id="pricing" class="wa-section">
         <div class="wa-section-head">
           <span class="wa-eyebrow">SIMPLE PRICING</span>
-          <h2>Start free, upgrade as your family grows</h2>
-          <p>No hardware required. Cancel anytime. Demo checkout active while payment gateway integration is finalized.</p>
-          <div class="billing-toggle" role="group" aria-label="Billing Cycle">
-            <button type="button" class="toggle-btn active" data-cycle="monthly">Monthly</button>
-            <button type="button" class="toggle-btn" data-cycle="yearly">Yearly <span class="save-badge">Save 33%</span></button>
-          </div>
+          <h2>Free forever, or pay once for the whole family</h2>
+          <p>No monthly subscriptions, no hidden renewals. Demo checkout active while payment gateway integration is finalized.</p>
         </div>
 
         <div class="pricing-grid">
@@ -318,30 +314,17 @@
           </article>
 
           <article class="pricing-card featured">
-            <div class="plan-badge">Most Popular</div>
-            <div class="plan-name">Family Pro</div>
-            <div class="plan-price" id="price-pro-display">Rp 25.000 <span>/ month</span></div>
-            <p class="plan-sub" id="price-pro-sub">~$2.99/mo • All devices in your home</p>
+            <div class="plan-badge">One-Time Payment</div>
+            <div class="plan-name">Family Lifetime</div>
+            <div class="plan-price">Rp 199.000 <span>/ one-time</span></div>
+            <p class="plan-sub">~$19.99 once • Pay once, use forever</p>
             <ul class="plan-features">
               <li>✓ Unlimited Android TVs &amp; Phones</li>
               <li>✓ Co-Parent Sharing (Invite Spouse)</li>
-              <li>✓ Live TV &amp; Phone Screenshots</li>
-              <li>✓ Priority Email Support</li>
+              <li>✓ Live TV &amp; Phone Screenshots (local cache)</li>
+              <li>✓ No monthly fees • All future updates</li>
             </ul>
-            <button type="button" id="btn-landing-pro" class="btn btn-wa-green btn-block" data-select-plan="pro_monthly">Upgrade to Pro</button>
-          </article>
-
-          <article class="pricing-card">
-            <div class="plan-name">Lifetime Family</div>
-            <div class="plan-price">Rp 249.000 <span>/ one-time</span></div>
-            <p class="plan-sub">~$24.99 once • Pay once, use forever</p>
-            <ul class="plan-features">
-              <li>✓ Everything in Family Pro</li>
-              <li>✓ Unlimited TVs &amp; Phones forever</li>
-              <li>✓ No monthly or yearly renewal</li>
-              <li>✓ All future updates included</li>
-            </ul>
-            <button type="button" class="btn btn-primary btn-block" data-select-plan="lifetime">Get Lifetime</button>
+            <button type="button" class="btn btn-wa-green btn-block" data-select-plan="lifetime">Get Family Lifetime</button>
           </article>
         </div>
       </section>
@@ -796,11 +779,9 @@
 
       <form id="form-checkout" class="stack-form">
         <label class="field">
-          <span>Select Plan</span>
+          <span>Selected Plan</span>
           <select id="checkout-plan-select" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
-            <option value="pro_monthly">Family Pro Monthly — Rp 25.000 / mo (~$2.99)</option>
-            <option value="pro_yearly">Family Pro Yearly — Rp 199.000 / yr (Save 33%)</option>
-            <option value="lifetime">Lifetime Family — Rp 249.000 one-time (~$24.99)</option>
+            <option value="lifetime">Family Lifetime — Rp 199.000 one-time (~$19.99)</option>
           </select>
         </label>
 
@@ -814,8 +795,8 @@
         </label>
 
         <div id="checkout-summary-box" class="checkout-summary">
-          <span>Total Due (Demo)</span>
-          <strong id="checkout-total-amount">Rp 25.000</strong>
+          <span>Total Due (One-Time Demo)</span>
+          <strong id="checkout-total-amount">Rp 199.000 once</strong>
         </div>
 
         <button type="submit" id="btn-confirm-checkout" class="btn btn-wa-green btn-block btn-lg">
@@ -829,6 +810,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203t"></script>
+  <script type="module" src="/app.js?v=20261203v"></script>
 </body>
 </html>

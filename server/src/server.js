@@ -81,6 +81,8 @@ const tvConnections = new Map();
 const clientConnections = new Map();
 const lastSeenWriteAt = new Map();
 const pendingScreenshots = new Map(); // Map<tvId, { requestId: string, requestedAt: number }>
+const ephemeralScreenshots = new Map(); // Map<tvId, { imageDataUrl: string, capturedAt: number, timer: NodeJS.Timeout }>
+const EPHEMERAL_SCREENSHOT_TTL_MS = 30_000;
 const LAST_SEEN_DEBOUNCE_MS = 60_000;
 
 function computeLiveTvState(row, now = Date.now()) {
@@ -631,10 +633,16 @@ app.get('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
   const row = getTvForUser(req.params.id, req.user.uid);
   if (!row) return res.status(404).json({ error: 'TV not found' });
 
+  const cached = ephemeralScreenshots.get(row.id);
+  if (cached) {
+    clearTimeout(cached.timer);
+    ephemeralScreenshots.delete(row.id);
+  }
+
   res.json({
     tvId: row.id,
-    imageDataUrl: row.last_screenshot_data || null,
-    capturedAt: row.last_screenshot_at || null
+    imageDataUrl: cached ? cached.imageDataUrl : null,
+    capturedAt: cached ? cached.capturedAt : null
   });
 });
 
@@ -751,9 +759,18 @@ app.post('/api/tv/screenshot', (req, res) => {
   if (isValidRasterImage) {
     db.prepare(`
       UPDATE tvs
-      SET last_screenshot_data = ?, last_screenshot_at = ?, is_online = 1, last_seen_at = ?
+      SET is_online = 1, last_seen_at = ?
       WHERE id = ?
-    `).run(imageDataUrl, now, now, row.id);
+    `).run(now, row.id);
+
+    const prev = ephemeralScreenshots.get(row.id);
+    if (prev) clearTimeout(prev.timer);
+    const timer = setTimeout(() => {
+      const curr = ephemeralScreenshots.get(row.id);
+      if (curr && curr.capturedAt === now) ephemeralScreenshots.delete(row.id);
+    }, EPHEMERAL_SCREENSHOT_TTL_MS);
+    if (typeof timer.unref === 'function') timer.unref();
+    ephemeralScreenshots.set(row.id, { imageDataUrl, capturedAt: now, timer });
   }
 
   const hSockets = clientConnections.get(row.household_id);
@@ -892,9 +909,7 @@ app.post('/api/contact', async (req, res) => {
 // 💳 Dummy Payment Gateway Checkout (ready for real gateway)
 // ══════════════════════════════════════════════════════════════
 const PLAN_CATALOG = {
-  pro_monthly: { plan: 'pro', cycle: 'monthly', amountIdr: 25000, durationMs: 30 * 24 * 60 * 60 * 1000 },
-  pro_yearly: { plan: 'pro', cycle: 'yearly', amountIdr: 199000, durationMs: 365 * 24 * 60 * 60 * 1000 },
-  lifetime: { plan: 'lifetime', cycle: 'once', amountIdr: 249000, durationMs: null }
+  lifetime: { plan: 'lifetime', cycle: 'once', amountIdr: 199000, durationMs: null }
 };
 
 app.post('/api/billing/checkout', requireAuth, (req, res) => {

@@ -361,12 +361,15 @@ async function connectHouseholdWs(slug) {
         else tvs.push(msg.tv);
         renderTvs();
       } else if (msg.type === 'tv_screenshot' && msg.tvId) {
+        if (msg.imageDataUrl) {
+          cacheScreenshot(msg.tvId, msg.imageDataUrl, msg.capturedAt);
+        }
         if (activeScreenshotTvId === msg.tvId) {
           if (msg.error) {
             el('screenshot-status-text').textContent = msg.error;
             toast(msg.error);
           } else if (msg.imageDataUrl) {
-            showScreenshotImage(msg.imageDataUrl, msg.capturedAt);
+            showScreenshotImage(msg.imageDataUrl, msg.capturedAt, msg.tvId);
           }
         }
       }
@@ -870,29 +873,52 @@ el('btn-screenshot-lock')?.addEventListener('click', async () => {
   }
 });
 
-function showScreenshotImage(imageDataUrl, capturedAt) {
+function getCachedScreenshot(tvId) {
+  try {
+    const raw = localStorage.getItem(`tv_shot_${tvId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.imageDataUrl) return parsed;
+  } catch {}
+  return null;
+}
+
+function cacheScreenshot(tvId, imageDataUrl, capturedAt) {
+  if (!tvId || !imageDataUrl) return;
+  try {
+    localStorage.setItem(`tv_shot_${tvId}`, JSON.stringify({
+      imageDataUrl,
+      capturedAt: capturedAt || Date.now()
+    }));
+  } catch {}
+}
+
+function showScreenshotImage(imageDataUrl, capturedAt, tvId = activeScreenshotTvId) {
+  if (tvId) cacheScreenshot(tvId, imageDataUrl, capturedAt);
   const img = el('screenshot-img');
   img.src = imageDataUrl;
   img.classList.remove('hidden');
   el('screenshot-loading').classList.add('hidden');
   if (capturedAt) {
-    el('screenshot-time').textContent = `Captured at ${new Date(capturedAt).toLocaleTimeString()}`;
+    el('screenshot-time').textContent = `Captured at ${new Date(capturedAt).toLocaleTimeString()} (cached locally)`;
   }
 }
 
-async function requestFreshScreenshot(tvId) {
-  el('screenshot-loading').classList.remove('hidden');
-  el('screenshot-img').classList.add('hidden');
-  el('screenshot-status-text').textContent = 'Requesting live screenshot from TV…';
+async function requestFreshScreenshot(tvId, keepExistingPreview = false) {
+  if (!keepExistingPreview) {
+    el('screenshot-loading').classList.remove('hidden');
+    el('screenshot-img').classList.add('hidden');
+    el('screenshot-status-text').textContent = 'Requesting live screenshot from TV…';
+  }
   try {
     await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`, { method: 'POST' });
     // Poll fallback in case WS event was missed or TV uses HTTPS polling
     setTimeout(async () => {
-      if (activeScreenshotTvId !== tvId || !el('screenshot-img').classList.contains('hidden')) return;
+      if (activeScreenshotTvId !== tvId) return;
       try {
         const latest = await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`);
         if (latest.imageDataUrl) {
-          showScreenshotImage(latest.imageDataUrl, latest.capturedAt);
+          showScreenshotImage(latest.imageDataUrl, latest.capturedAt, tvId);
         }
       } catch {}
     }, 3500);
@@ -905,9 +931,15 @@ async function openScreenshotModal(tvId) {
   activeScreenshotTvId = tvId;
   const tv = tvs.find((t) => t.id === tvId);
   el('screenshot-tv-name').textContent = `${tv?.name || 'TV'} — Screen`;
-  el('screenshot-time').textContent = 'Requesting new screenshot...';
+  const cached = getCachedScreenshot(tvId);
+  if (cached) {
+    showScreenshotImage(cached.imageDataUrl, cached.capturedAt, tvId);
+    el('screenshot-time').textContent = `Cached from ${new Date(cached.capturedAt).toLocaleTimeString()} • Refreshing…`;
+  } else {
+    el('screenshot-time').textContent = 'Requesting new screenshot...';
+  }
   el('modal-screenshot').classList.remove('hidden');
-  await requestFreshScreenshot(tvId);
+  await requestFreshScreenshot(tvId, Boolean(cached));
 }
 
 let activeRenameTvId = null;
@@ -1015,33 +1047,20 @@ function updatePlanBadge(plan) {
 }
 
 const PLAN_PRICES = {
-  pro_monthly: 'Rp 25.000 / mo',
-  pro_yearly: 'Rp 199.000 / yr',
-  lifetime: 'Rp 249.000 once'
+  lifetime: 'Rp 199.000 once'
 };
 
-function openCheckoutModal(planKey = 'pro_monthly') {
+function openCheckoutModal(planKey = 'lifetime') {
   const select = el('checkout-plan-select');
   if (select && PLAN_PRICES[planKey]) select.value = planKey;
-  el('checkout-total-amount').textContent = PLAN_PRICES[select?.value || 'pro_monthly'];
+  el('checkout-total-amount').textContent = PLAN_PRICES[select?.value || 'lifetime'];
   el('checkout-success-box')?.classList.add('hidden');
   el('modal-checkout').classList.remove('hidden');
 }
 
-document.querySelectorAll('.toggle-btn[data-cycle]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.toggle-btn[data-cycle]').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    const yearly = btn.dataset.cycle === 'yearly';
-    el('price-pro-display').innerHTML = yearly ? 'Rp 199.000 <span>/ year</span>' : 'Rp 25.000 <span>/ month</span>';
-    el('price-pro-sub').textContent = yearly ? '~$19.99/yr (Save 33%) • All devices' : '~$2.99/mo • All devices in your home';
-    el('btn-landing-pro').dataset.selectPlan = yearly ? 'pro_yearly' : 'pro_monthly';
-  });
-});
-
 document.querySelectorAll('[data-select-plan]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const planKey = btn.dataset.selectPlan || 'pro_monthly';
+    const planKey = btn.dataset.selectPlan || 'lifetime';
     if (!currentUser) {
       pendingPlanSelection = planKey;
       signInWithGoogle();
@@ -1051,10 +1070,10 @@ document.querySelectorAll('[data-select-plan]').forEach((btn) => {
   });
 });
 
-el('btn-upgrade-plan')?.addEventListener('click', () => openCheckoutModal('pro_monthly'));
+el('btn-upgrade-plan')?.addEventListener('click', () => openCheckoutModal('lifetime'));
 
 el('checkout-plan-select')?.addEventListener('change', (e) => {
-  el('checkout-total-amount').textContent = PLAN_PRICES[e.target.value] || 'Rp 25.000';
+  el('checkout-total-amount').textContent = PLAN_PRICES[e.target.value] || 'Rp 199.000 once';
 });
 
 el('form-checkout')?.addEventListener('submit', async (e) => {

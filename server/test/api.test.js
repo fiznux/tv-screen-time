@@ -188,6 +188,11 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(fetchedShot.status, 200);
   assert.equal(fetchedShot.data.imageDataUrl, sampleImg);
 
+  // Ephemeral relay buffer is cleared once delivered (not persisted on server)
+  const fetchedShotAgain = await api(`/api/tvs/${tvId}/screenshot`, { token: momToken });
+  assert.equal(fetchedShotAgain.status, 200);
+  assert.equal(fetchedShotAgain.data.imageDataUrl, null);
+
   // 13. Pair an Android Smartphone (deviceType = 'phone')
   const phoneReq = await api('/api/tv/pair/request', {
     method: 'POST',
@@ -208,22 +213,22 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(pairPhoneRes.status, 201);
   assert.equal(pairPhoneRes.data.tv.deviceType, 'phone');
 
-  // 14. Dummy payment gateway checkout upgrades household plan
+  // 14. Dummy payment gateway checkout upgrades household plan (one-time lifetime)
   const checkoutRes = await api('/api/billing/checkout', {
     method: 'POST',
     token: dadToken,
     body: {
       householdSlug: 'keluarga-harmoni',
-      planKey: 'pro_yearly',
+      planKey: 'lifetime',
       paymentMethod: 'qris'
     }
   });
   assert.equal(checkoutRes.status, 201);
   assert.equal(checkoutRes.data.demo, true);
-  assert.equal(checkoutRes.data.plan, 'pro');
+  assert.equal(checkoutRes.data.plan, 'lifetime');
 
   const hhAfter = await api('/api/households/keluarga-harmoni', { token: momToken });
-  assert.equal(hhAfter.data.household.plan, 'pro');
+  assert.equal(hhAfter.data.household.plan, 'lifetime');
 
   // 15. Daily scheduled allowance & auto-reset
   const schedRes = await api(`/api/tvs/${tvId}/control`, {
