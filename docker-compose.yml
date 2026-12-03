@@ -10,7 +10,7 @@ services:
     environment:
       - PORT=8080
       - DATA_DIR=/app/data
-      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-tv-easy-control}
+      - FIREBASE_PROJECT_ID=${TV_FIREBASE_PROJECT_ID:-tv-easy-control}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://tv.playz.id}
       - CONTACT_FORWARD_EMAIL=${CONTACT_FORWARD_EMAIL:-hafid.setiawan@gmail.com}
       - SMTP_HOST=${SMTP_HOST:-}

@@ -23,7 +23,8 @@ export async function verifyFirebaseToken(idToken) {
 
   const { payload } = await jwtVerify(idToken, FIREBASE_JWKS, {
     issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
-    audience: FIREBASE_PROJECT_ID
+    audience: FIREBASE_PROJECT_ID,
+    clockTolerance: 120
   });
 
   if (!payload.sub) {
@@ -77,6 +78,7 @@ export async function requireAuth(req, res, next) {
     req.user = user;
     next();
   } catch (err) {
+    console.warn('[auth] Token verify failed:', err?.code || '', err?.message || err);
     return res.status(401).json({ error: 'Invalid or expired Firebase token' });
   }
 }

@@ -74,9 +74,17 @@ async function api(pathname, options = {}) {
   if (!idToken && currentUser) {
     idToken = await currentUser.getIdToken();
   }
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (idToken) headers.Authorization = `Bearer ${idToken}`;
-  const res = await fetch(pathname, { ...options, headers });
+  const makeHeaders = (tok) => {
+    const h = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (tok) h.Authorization = `Bearer ${tok}`;
+    return h;
+  };
+
+  let res = await fetch(pathname, { ...options, headers: makeHeaders(idToken) });
+  if (res.status === 401 && currentUser) {
+    idToken = await currentUser.getIdToken(true);
+    res = await fetch(pathname, { ...options, headers: makeHeaders(idToken) });
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
@@ -304,7 +312,12 @@ setInterval(() => {
 // ── Event Handlers ──
 async function signInWithGoogle() {
   try {
-    await signInWithPopup(auth, provider);
+    const cred = await signInWithPopup(auth, provider);
+    if (cred?.user) {
+      currentUser = cred.user;
+      idToken = await cred.user.getIdToken(true);
+      await loadBootstrap();
+    }
   } catch (err) {
     if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
       await signInWithRedirect(auth, provider);
