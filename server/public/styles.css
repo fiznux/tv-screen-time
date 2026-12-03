@@ -303,13 +303,14 @@ body.is-landing .topbar {
 .wa-hero-visual {
   position: relative;
   display: flex;
-  justify-content: center;
-  padding: 8px 0 18px;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 28px;
 }
 
 .phone-frame {
   width: 100%;
-  max-width: 310px;
+  max-width: 344px;
   background: #ffffff;
   border: 6px solid #e7ecee;
   border-radius: 36px;
@@ -340,7 +341,18 @@ body.is-landing .topbar {
   align-items: center;
   font-size: 13px;
   font-weight: 700;
-  padding: 2px 4px 6px;
+  padding: 2px 4px 4px;
+}
+
+.phone-app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.phone-app-brand img {
+  border-radius: 6px;
+  display: block;
 }
 
 .phone-live-tag {
@@ -349,17 +361,19 @@ body.is-landing .topbar {
   background: #eafdf0;
   padding: 3px 8px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .floating-pair-badge {
-  position: absolute;
-  right: 4px;
-  bottom: 0;
+  position: relative;
+  margin-top: -18px;
+  align-self: flex-end;
+  margin-right: 14px;
   background: var(--primary);
   color: #ffffff;
-  padding: 10px 16px;
+  padding: 9px 16px;
   border-radius: 16px;
-  font-size: 12px;
+  font-size: 11px;
   display: flex;
   flex-direction: column;
   box-shadow: 0 12px 26px rgba(0, 128, 105, 0.28);
@@ -423,23 +437,29 @@ body.is-landing .topbar {
 .mockup-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.mockup-meta {
+  min-width: 0;
 }
 
 .mockup-tv-name {
   font-weight: 700;
   font-size: 15px;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   color: var(--text);
 }
 
 .mockup-pill {
+  display: inline-block;
   font-size: 11px;
   font-weight: 600;
   padding: 3px 9px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .mockup-pill.online {
