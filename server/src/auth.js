@@ -67,7 +67,7 @@ export async function verifyFirebaseToken(idToken) {
   // Optional local dev/test bypass only when explicitly enabled outside production
   if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_AUTH === 'true' && idToken.startsWith('dev:')) {
     const [, uid = 'dev-user', email = 'dev@example.com', name = 'Dev User'] = idToken.split(':');
-    return { uid, email: email.toLowerCase(), name, picture: '', emailVerified: true };
+    return { uid, email: email.toLowerCase(), name, picture: '', emailVerified: true, iatMs: Date.now() };
   }
 
   let payload;
@@ -93,20 +93,33 @@ export async function verifyFirebaseToken(idToken) {
   const name = String(payload.name || email.split('@')[0] || 'Parent');
   const picture = String(payload.picture || '');
   const emailVerified = Boolean(payload.email_verified);
+  const iatMs = Number(payload.iat || 0) * 1000;
 
-  return { uid: payload.sub, email, name, picture, emailVerified };
+  return { uid: payload.sub, email, name, picture, emailVerified, iatMs };
 }
 
 export function upsertUserAndAcceptEmailInvites(user) {
   const now = Date.now();
+  const existing = db.prepare('SELECT last_seen_at, is_disabled, tokens_valid_after FROM users WHERE uid = ?').get(user.uid);
+  if (existing?.is_disabled) {
+    throw new Error('Account disabled by administrator');
+  }
+  if (existing?.tokens_valid_after && user.iatMs > 0 && user.iatMs < existing.tokens_valid_after) {
+    throw new Error('Session revoked — please sign in again');
+  }
+
+  const isNewSession = !existing || !existing.last_seen_at || (now - existing.last_seen_at) > 30 * 60_000;
   db.prepare(`
-    INSERT INTO users (uid, email, name, picture, created_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO users (uid, email, name, picture, created_at, last_login_at, last_seen_at, login_count)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
     ON CONFLICT(uid) DO UPDATE SET
       email = excluded.email,
       name = excluded.name,
-      picture = excluded.picture
-  `).run(user.uid, user.email, user.name, user.picture, now);
+      picture = excluded.picture,
+      last_seen_at = excluded.last_seen_at,
+      last_login_at = CASE WHEN ? THEN excluded.last_login_at ELSE users.last_login_at END,
+      login_count = CASE WHEN ? THEN users.login_count + 1 ELSE users.login_count END
+  `).run(user.uid, user.email, user.name, user.picture, now, now, now, isNewSession ? 1 : 0, isNewSession ? 1 : 0);
 
   // Only auto-join email invites if the provider verified ownership of the email
   if (!user.emailVerified) return;

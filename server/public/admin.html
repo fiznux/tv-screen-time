@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Console — Screen Time Control | tv.playz.id</title>
+  <meta name="theme-color" content="#008069" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=20261203w" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=20261203an" />
+  <style>
+    .admin-grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .admin-kpi { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .admin-kpi-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .admin-kpi-val { font-size: 26px; font-weight: 800; color: var(--text); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .admin-kpi-sub { font-size: 12px; color: var(--primary); margin-top: 2px; font-weight: 600; }
+    .admin-card { background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 20px; margin-bottom: 16px; }
+    .admin-card h2 { margin: 0 0 6px; font-size: 18px; }
+    .admin-table-wrap { overflow-x: auto; margin-top: 12px; }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .admin-table th, .admin-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .admin-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 700; }
+    .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .admin-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .admin-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; padding: 10px 12px; background: var(--surface-2); border-radius: 12px; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="/app" class="brand" style="text-decoration:none;color:inherit;">
+        <img class="brand-logo" src="/icon.svg?v=20261203w" alt="Screen Time Control" width="38" height="38" />
+        <div>
+          <div class="brand-title">Admin Console</div>
+          <div class="brand-sub">tv.playz.id/admin</div>
+        </div>
+      </a>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <a href="/app" class="btn btn-ghost btn-sm">← Dashboard</a>
+        <button id="btn-admin-refresh" type="button" class="btn btn-ghost btn-sm hidden">↻ Refresh</button>
+        <button id="btn-admin-signout" type="button" class="btn btn-ghost btn-sm hidden">Sign Out</button>
+      </div>
+    </header>
+
+    <section id="admin-gate" class="center-card">
+      <div class="hero-icon">🛡️</div>
+      <h2 id="admin-gate-title">Admin Verification</h2>
+      <p id="admin-gate-msg" class="muted">Checking verified Google administrator session…</p>
+      <button id="btn-admin-signin" type="button" class="btn btn-google hidden" style="margin-top:10px;">Continue with Google</button>
+    </section>
+
+    <main id="admin-main" class="hidden">
+      <div id="admin-kpis" class="admin-grid-kpi"></div>
+
+      <section class="admin-card">
+        <h2>Pricing &amp; App Controls</h2>
+        <p class="muted" style="margin:0; font-size:13px;">Changes apply immediately to public pricing, checkout, and app availability.</p>
+        <form id="form-admin-settings">
+          <div class="admin-settings-grid">
+            <label class="field">
+              <span>Lifetime Price (IDR)</span>
+              <input id="set-price-idr" type="number" min="0" step="1000" required />
+            </label>
+            <label class="field">
+              <span>Display Price (USD)</span>
+              <input id="set-price-usd" type="text" maxlength="16" required />
+            </label>
+            <label class="admin-check">
+              <input id="set-demo-billing" type="checkbox" />
+              <span>Enable Demo Checkout</span>
+            </label>
+            <label class="admin-check">
+              <input id="set-maintenance" type="checkbox" />
+              <span>Maintenance Mode Banner</span>
+            </label>
+          </div>
+          <div id="admin-settings-feedback" class="inline-feedback hidden" style="margin-top:12px;"></div>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Save Settings</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <h2>Users &amp; Session Activity</h2>
+        <p class="muted" style="margin:0; font-size:13px;">Users authenticate via Google Sign-In (passwords are managed by Google). Use <strong>Force Re-Login</strong> to immediately revoke active sessions and tokens.</p>
+        <div id="admin-users-feedback" class="inline-feedback hidden" style="margin-top:10px;"></div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Status</th>
+                <th>Logins</th>
+                <th>Last Login</th>
+                <th>Session Time</th>
+                <th>Households</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-card">
+        <h2>Connected Devices</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>Type</th>
+                <th>Household</th>
+                <th>Connection</th>
+                <th>State</th>
+                <th>Last Seen</th>
+              </tr>
+            </thead>
+            <tbody id="admin-devices-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-card">
+        <h2>Households</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Household</th>
+                <th>Owner</th>
+                <th>Members</th>
+                <th>Devices</th>
+                <th>Plan</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="admin-households-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-card">
+        <h2>Recent Support Messages &amp; Admin Audit Log</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor / Sender</th>
+                <th>Action / Topic</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="admin-logs-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/admin.js?v=20261204b"></script>
+</body>
+</html>

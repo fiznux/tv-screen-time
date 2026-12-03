@@ -11,6 +11,9 @@ import {
   runInTransaction,
   generateId,
   generateRandomPin,
+  getSetting,
+  setSetting,
+  recordAdminAudit,
   generateDeviceToken,
   generateInviteToken,
   generateSixDigitCode,
@@ -215,9 +218,36 @@ function getTvForUser(tvId, uid) {
   `).get(tvId, uid);
 }
 
-// ── Healthcheck ──
+const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || 'hafid.setiawan@gmail.com').toLowerCase();
+
+function isAdminUser(user) {
+  return Boolean(user && user.emailVerified && String(user.email || '').toLowerCase() === ADMIN_EMAIL);
+}
+
+function requireAdmin(req, res, next) {
+  if (!isAdminUser(req.user)) {
+    recordAdminAudit({
+      adminEmail: req.user?.email || 'anonymous',
+      action: 'unauthorized_admin_attempt',
+      target: req.path,
+      ip: getClientIp(req)
+    });
+    return res.status(403).json({ error: 'Admin access restricted' });
+  }
+  next();
+}
+
+// ── Healthcheck & Public Config ──
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'tv-screen-time', time: Date.now() });
+});
+
+app.get('/api/config/public', (_req, res) => {
+  res.json({
+    lifetimePriceIdr: Number(getSetting('lifetime_price_idr', '199000')) || 199000,
+    lifetimePriceUsd: getSetting('lifetime_price_usd', '19.99'),
+    maintenanceMode: getSetting('maintenance_mode', 'false') === 'true'
+  });
 });
 
 // ── Current user & households ──
@@ -232,7 +262,11 @@ app.get('/api/me', requireAuth, (req, res) => {
     ORDER BY h.created_at ASC
   `).all(req.user.uid);
 
-  res.json({ user: req.user, households });
+  res.json({
+    user: req.user,
+    isAdmin: isAdminUser(req.user),
+    households
+  });
 });
 
 // ── Self-service account & personal data deletion ──
@@ -1019,7 +1053,8 @@ const PLAN_CATALOG = {
 };
 
 app.post('/api/billing/checkout', requireAuth, (req, res) => {
-  if (process.env.ENABLE_DEMO_BILLING !== 'true') {
+  const demoEnabled = process.env.ENABLE_DEMO_BILLING === 'true' || getSetting('enable_demo_billing', 'false') === 'true';
+  if (!demoEnabled) {
     return res.status(503).json({ error: 'Live payment gateway is not enabled yet.' });
   }
   const householdSlug = String(req.body?.householdSlug || '').trim();
@@ -1030,6 +1065,9 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
   if (!spec) {
     return res.status(400).json({ error: 'Invalid plan selected' });
   }
+  const amountIdr = planKey === 'lifetime'
+    ? (Number(getSetting('lifetime_price_idr', String(spec.amountIdr))) || spec.amountIdr)
+    : spec.amountIdr;
 
   const household = getUserHouseholdBySlug(householdSlug, req.user.uid);
   if (!household || household.role !== 'owner') {
@@ -1044,7 +1082,7 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
     db.prepare(`
       INSERT INTO billing_orders (id, household_id, uid, plan, cycle, payment_method, amount_idr, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'paid_demo', ?)
-    `).run(orderId, household.id, req.user.uid, spec.plan, spec.cycle, paymentMethod, spec.amountIdr, now);
+    `).run(orderId, household.id, req.user.uid, spec.plan, spec.cycle, paymentMethod, amountIdr, now);
 
     db.prepare(`
       UPDATE households SET plan = ?, plan_expires_at = ? WHERE id = ?
@@ -1057,9 +1095,188 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
     orderId,
     plan: spec.plan,
     cycle: spec.cycle,
-    amountIdr: spec.amountIdr,
+    amountIdr,
     expiresAt
   });
+});
+
+// ══════════════════════════════════════════════════════════════
+// 🛡️ Maximum-Security Admin Console API (hafid.setiawan@gmail.com only)
+// ══════════════════════════════════════════════════════════════
+app.get('/api/admin/overview', requireAuth, requireAdmin, (req, res) => {
+  const onlineClientUids = new Set();
+  for (const sockets of clientConnections.values()) {
+    for (const s of sockets) {
+      if (s.uid) onlineClientUids.add(s.uid);
+    }
+  }
+
+  const users = db.prepare(`
+    SELECT u.uid, u.email, u.name, u.picture, u.created_at, u.last_login_at, u.last_seen_at,
+           u.login_count, u.total_session_seconds, u.is_disabled, u.tokens_valid_after,
+           (SELECT COUNT(*) FROM household_members hm WHERE hm.uid = u.uid) AS household_count
+    FROM users u
+    ORDER BY COALESCE(u.last_seen_at, u.created_at) DESC
+    LIMIT 200
+  `).all().map((u) => ({
+    ...u,
+    isOnlineNow: onlineClientUids.has(u.uid)
+  }));
+
+  const households = db.prepare(`
+    SELECT h.id, h.slug, h.name, h.plan, h.created_at, u.email AS owner_email,
+           (SELECT COUNT(*) FROM household_members hm WHERE hm.household_id = h.id) AS member_count,
+           (SELECT COUNT(*) FROM tvs t WHERE t.household_id = h.id) AS tv_count
+    FROM households h
+    LEFT JOIN users u ON u.uid = h.owner_uid
+    ORDER BY h.created_at DESC
+    LIMIT 200
+  `).all();
+
+  const devices = db.prepare(`
+    SELECT t.id, t.name, t.device_type, t.is_online, t.is_locked, t.is_paused, t.last_seen_at, t.app_version,
+           h.name AS household_name, h.slug AS household_slug
+    FROM tvs t
+    JOIN households h ON h.id = t.household_id
+    ORDER BY COALESCE(t.last_seen_at, t.created_at) DESC
+    LIMIT 300
+  `).all().map((d) => {
+    const liveSockets = tvConnections.get(d.id);
+    return {
+      ...d,
+      liveWsConnected: Boolean(liveSockets && liveSockets.size > 0)
+    };
+  });
+
+  const contacts = db.prepare(`
+    SELECT id, email, message, forwarded, created_at
+    FROM contact_messages
+    ORDER BY created_at DESC
+    LIMIT 50
+  `).all();
+
+  const auditLogs = db.prepare(`
+    SELECT id, admin_email, action, target, details, ip, created_at
+    FROM admin_audit_logs
+    ORDER BY created_at DESC
+    LIMIT 80
+  `).all();
+
+  const onlineDevicesCount = devices.filter((d) => d.liveWsConnected || d.is_online).length;
+  const tvCount = devices.filter((d) => d.device_type !== 'phone').length;
+  const phoneCount = devices.filter((d) => d.device_type === 'phone').length;
+
+  res.json({
+    kpis: {
+      totalUsers: users.length,
+      onlineUsersNow: onlineClientUids.size,
+      totalHouseholds: households.length,
+      lifetimeHouseholds: households.filter((h) => h.plan === 'lifetime').length,
+      totalDevices: devices.length,
+      onlineDevicesNow: onlineDevicesCount,
+      tvCount,
+      phoneCount,
+      totalContacts: contacts.length
+    },
+    settings: {
+      lifetimePriceIdr: Number(getSetting('lifetime_price_idr', '199000')) || 199000,
+      lifetimePriceUsd: getSetting('lifetime_price_usd', '19.99'),
+      enableDemoBilling: getSetting('enable_demo_billing', process.env.ENABLE_DEMO_BILLING === 'true' ? 'true' : 'false') === 'true',
+      maintenanceMode: getSetting('maintenance_mode', 'false') === 'true'
+    },
+    users,
+    households,
+    devices,
+    contacts,
+    auditLogs
+  });
+});
+
+app.post('/api/admin/settings', requireAuth, requireAdmin, (req, res) => {
+  const priceIdr = Math.max(0, Math.min(100_000_000, Math.round(Number(req.body?.lifetimePriceIdr ?? 199000))));
+  const priceUsd = String(req.body?.lifetimePriceUsd ?? '19.99').trim().slice(0, 16);
+  const enableDemo = Boolean(req.body?.enableDemoBilling);
+  const maintenance = Boolean(req.body?.maintenanceMode);
+
+  setSetting('lifetime_price_idr', String(priceIdr));
+  setSetting('lifetime_price_usd', priceUsd);
+  setSetting('enable_demo_billing', enableDemo ? 'true' : 'false');
+  setSetting('maintenance_mode', maintenance ? 'true' : 'false');
+
+  recordAdminAudit({
+    adminEmail: req.user.email,
+    action: 'update_settings',
+    target: 'app_settings',
+    details: `priceIdr=${priceIdr}, priceUsd=${priceUsd}, demo=${enableDemo}, maintenance=${maintenance}`,
+    ip: getClientIp(req)
+  });
+
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/users/:uid/revoke-session', requireAuth, requireAdmin, (req, res) => {
+  const targetUid = String(req.params.uid || '');
+  const now = Date.now();
+  const info = db.prepare('UPDATE users SET tokens_valid_after = ? WHERE uid = ?').run(now, targetUid);
+  if (info.changes === 0) return res.status(404).json({ error: 'User not found' });
+
+  for (const sockets of clientConnections.values()) {
+    for (const s of sockets) {
+      if (s.uid === targetUid) s.close(4001, 'Session revoked by admin');
+    }
+  }
+
+  recordAdminAudit({
+    adminEmail: req.user.email,
+    action: 'revoke_user_session',
+    target: targetUid,
+    ip: getClientIp(req)
+  });
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/users/:uid/toggle-disable', requireAuth, requireAdmin, (req, res) => {
+  const targetUid = String(req.params.uid || '');
+  if (targetUid === req.user.uid) {
+    return res.status(400).json({ error: 'Cannot disable your own admin account' });
+  }
+  const user = db.prepare('SELECT uid, is_disabled FROM users WHERE uid = ?').get(targetUid);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const nextVal = user.is_disabled ? 0 : 1;
+  db.prepare('UPDATE users SET is_disabled = ?, tokens_valid_after = ? WHERE uid = ?')
+    .run(nextVal, nextVal ? Date.now() : 0, targetUid);
+
+  if (nextVal) {
+    for (const sockets of clientConnections.values()) {
+      for (const s of sockets) {
+        if (s.uid === targetUid) s.close(4003, 'Account disabled');
+      }
+    }
+  }
+
+  recordAdminAudit({
+    adminEmail: req.user.email,
+    action: nextVal ? 'disable_user' : 'enable_user',
+    target: targetUid,
+    ip: getClientIp(req)
+  });
+  res.json({ ok: true, isDisabled: Boolean(nextVal) });
+});
+
+app.post('/api/admin/households/:id/plan', requireAuth, requireAdmin, (req, res) => {
+  const plan = req.body?.plan === 'lifetime' ? 'lifetime' : 'free';
+  const info = db.prepare('UPDATE households SET plan = ?, plan_expires_at = NULL WHERE id = ?')
+    .run(plan, req.params.id);
+  if (info.changes === 0) return res.status(404).json({ error: 'Household not found' });
+
+  recordAdminAudit({
+    adminEmail: req.user.email,
+    action: 'set_household_plan',
+    target: req.params.id,
+    details: `plan=${plan}`,
+    ip: getClientIp(req)
+  });
+  res.json({ ok: true, plan });
 });
 
 // ── Static Web App & Separated Landing / App Routes ──
@@ -1075,6 +1292,11 @@ app.get('/app', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(PUBLIC_DIR, 'app.html'));
+});
+app.get('/admin', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
 });
 app.get('/android-tv-parental-control', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -1240,6 +1462,8 @@ server.on('upgrade', async (request, socket, head) => {
 
       wss.handleUpgrade(request, socket, head, (ws) => {
         ws.role = 'client';
+        ws.uid = user.uid;
+        ws.connectedAt = Date.now();
         ws.householdId = household.id;
         ws.isAlive = true;
 
@@ -1253,6 +1477,13 @@ server.on('upgrade', async (request, socket, head) => {
 
         ws.on('pong', () => { ws.isAlive = true; });
         ws.on('close', () => {
+          const durationSec = Math.max(0, Math.floor((Date.now() - (ws.connectedAt || Date.now())) / 1000));
+          if (durationSec > 0 && ws.uid) {
+            try {
+              db.prepare('UPDATE users SET total_session_seconds = total_session_seconds + ?, last_seen_at = ? WHERE uid = ?')
+                .run(durationSec, Date.now(), ws.uid);
+            } catch {}
+          }
           const set = clientConnections.get(household.id);
           if (set) {
             set.delete(ws);

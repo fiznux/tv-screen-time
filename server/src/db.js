@@ -131,6 +131,22 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_members_uid ON household_members(uid);
   CREATE INDEX IF NOT EXISTS idx_invites_email ON household_invites(invited_email);
   CREATE INDEX IF NOT EXISTS idx_pairing_expires ON pairing_codes(expires_at);
+
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id TEXT PRIMARY KEY,
+    admin_email TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT,
+    details TEXT,
+    ip TEXT,
+    created_at INTEGER NOT NULL
+  );
 `);
 
 // Safe additive migrations for existing SQLite databases
@@ -146,6 +162,34 @@ try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFA
 try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN pair_secret TEXT"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN last_login_at INTEGER"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN last_seen_at INTEGER"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN total_session_seconds INTEGER NOT NULL DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN tokens_valid_after INTEGER NOT NULL DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE users ADD COLUMN is_disabled INTEGER NOT NULL DEFAULT 0"); } catch {}
+
+export function getSetting(key, fallback = '') {
+  const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
+  return row ? row.value : fallback;
+}
+
+export function setSetting(key, value) {
+  db.prepare(`
+    INSERT INTO app_settings (key, value, updated_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+  `).run(key, String(value), Date.now());
+}
+
+export function recordAdminAudit({ adminEmail, action, target = '', details = '', ip = '' }) {
+  try {
+    db.prepare(`
+      INSERT INTO admin_audit_logs (id, admin_email, action, target, details, ip, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(generateId('aud_'), String(adminEmail || ''), String(action), String(target || ''), String(details || ''), String(ip || ''), Date.now());
+  } catch {}
+}
 
 export function generateRandomPin() {
   const weak = new Set(['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321']);

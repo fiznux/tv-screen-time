@@ -356,6 +356,32 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   // Mom leaves again before Dad deletes his solo household
   await api('/api/households/keluarga-harmoni/leave', { method: 'POST', token: momToken });
 
+  // 17b. Admin Console security & settings (only hafid.setiawan@gmail.com)
+  const adminToken = 'dev:uid-admin:hafid.setiawan@gmail.com:Fid Admin';
+  const dadMeAdminCheck = await api('/api/me', { token: dadToken });
+  assert.equal(dadMeAdminCheck.data.isAdmin, false);
+
+  const nonAdminRes = await api('/api/admin/overview', { token: dadToken });
+  assert.equal(nonAdminRes.status, 403);
+
+  const adminMe = await api('/api/me', { token: adminToken });
+  assert.equal(adminMe.data.isAdmin, true);
+
+  const adminOverview = await api('/api/admin/overview', { token: adminToken });
+  assert.equal(adminOverview.status, 200);
+  assert.ok(adminOverview.data.kpis.totalUsers >= 2);
+
+  const updateSetRes = await api('/api/admin/settings', {
+    method: 'POST',
+    token: adminToken,
+    body: { lifetimePriceIdr: 149000, lifetimePriceUsd: '14.99', enableDemoBilling: false, maintenanceMode: false }
+  });
+  assert.equal(updateSetRes.status, 200);
+
+  const pubCfg = await api('/api/config/public');
+  assert.equal(pubCfg.status, 200);
+  assert.equal(pubCfg.data.lifetimePriceIdr, 149000);
+
   // 18. Self-service account & data deletion
   const deleteMeRes = await api('/api/me', {
     method: 'DELETE',

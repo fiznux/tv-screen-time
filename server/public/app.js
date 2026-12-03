@@ -183,6 +183,7 @@ async function loadBootstrap() {
 
   updateProfileUI(me.user, null);
   el('user-area').classList.remove('hidden');
+  el('btn-admin-console')?.classList.toggle('hidden', !me.isAdmin);
 
   if (households.length === 0) {
     el('btn-members')?.classList.add('hidden');
