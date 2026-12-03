@@ -387,7 +387,8 @@
     <section id="view-create-household" class="center-card hidden">
       <div class="hero-icon">🏡</div>
       <h2>Create Your Household</h2>
-      <p class="muted">Create a shared workspace for your family. You can invite your spouse or co-parent right after.</p>
+      <p id="create-hh-signed-in" class="muted" style="margin-bottom:6px; font-weight:600; color:var(--primary);"></p>
+      <p class="muted">Create a shared workspace for your family, or ask your partner to add your exact email above and tap Check Invites.</p>
       <form id="form-create-household" class="stack-form">
         <label class="field">
           <span>Household Name</span>
@@ -401,6 +402,7 @@
           </div>
         </label>
         <button type="submit" class="btn btn-primary btn-block">Create Household</button>
+        <button type="button" id="btn-recheck-invites" class="btn btn-ghost btn-block">↻ Check Pending Invites</button>
       </form>
     </section>
 
@@ -786,6 +788,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203q"></script>
+  <script type="module" src="/app.js?v=20261203r"></script>
 </body>
 </html>

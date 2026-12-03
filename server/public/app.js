@@ -125,9 +125,17 @@ async function loadBootstrap() {
   el('user-area').classList.remove('hidden');
 
   if (households.length === 0) {
+    el('btn-members')?.classList.add('hidden');
+    el('btn-upgrade-plan')?.classList.add('hidden');
+    if (el('create-hh-signed-in')) {
+      el('create-hh-signed-in').textContent = `Signed in as ${me.user?.email || currentUser?.email || ''}`;
+    }
     showView('view-create-household');
     return;
   }
+
+  el('btn-members')?.classList.remove('hidden');
+  el('btn-upgrade-plan')?.classList.remove('hidden');
 
   const { slug, pairCode, pairType } = parseRoute();
   const preferredSlug = joinedSlug || slug;
@@ -373,6 +381,17 @@ document.querySelectorAll('[data-google-signin]').forEach((btn) => {
 el('btn-signout').addEventListener('click', () => signOut(auth));
 
 el('household-select').addEventListener('change', (e) => openHousehold(e.target.value));
+
+el('btn-recheck-invites')?.addEventListener('click', async () => {
+  try {
+    await loadBootstrap();
+    if (households.length === 0) {
+      toast('No pending invite found for your email yet.');
+    }
+  } catch (err) {
+    toast(err.message || 'Failed to check invites');
+  }
+});
 
 el('form-create-household').addEventListener('submit', async (e) => {
   e.preventDefault();
