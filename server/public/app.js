@@ -1,0 +1,447 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  onAuthStateChanged,
+  signOut
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAGkuQkFPy-4ssQ2B4VAMaFcNc_Yr1OhnY",
+  authDomain: "tv-easy-control.firebaseapp.com",
+  projectId: "tv-easy-control",
+  storageBucket: "tv-easy-control.firebasestorage.app",
+  messagingSenderId: "586201655808",
+  appId: "1:586201655808:web:bef30a4653931ba50186e5",
+  measurementId: "G-XQMGRHEMR6"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+
+let currentUser = null;
+let idToken = null;
+let households = [];
+let activeHousehold = null;
+let tvs = [];
+let ws = null;
+let customTimerTvId = null;
+
+const el = (id) => document.getElementById(id);
+
+function showView(viewId) {
+  ['view-loading', 'view-signin', 'view-create-household', 'view-dashboard'].forEach((id) => {
+    el(id).classList.toggle('hidden', id !== viewId);
+  });
+}
+
+function toast(msg, ms = 2600) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+
+function formatDuration(secs) {
+  const s = Math.max(0, Math.floor(secs));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+}
+
+function parseRoute() {
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  const params = new URLSearchParams(window.location.search);
+  const pairParam = params.get('pair');
+  if (path.startsWith('invite/')) {
+    return { inviteToken: path.slice('invite/'.length), slug: null, pairCode: pairParam };
+  }
+  return { inviteToken: null, slug: path || null, pairCode: pairParam };
+}
+
+async function api(pathname, options = {}) {
+  if (!idToken && currentUser) {
+    idToken = await currentUser.getIdToken();
+  }
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (idToken) headers.Authorization = `Bearer ${idToken}`;
+  const res = await fetch(pathname, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+async function handleInviteIfPresent() {
+  const { inviteToken } = parseRoute();
+  if (!inviteToken) return null;
+
+  if (!currentUser) {
+    try {
+      const info = await fetch(`/api/invites/${encodeURIComponent(inviteToken)}`).then((r) => r.json());
+      if (info?.household_name) {
+        el('invite-preview-text').textContent = `You've been invited to join "${info.household_name}"`;
+        el('invite-preview-banner').classList.remove('hidden');
+      }
+    } catch {}
+    return null;
+  }
+
+  try {
+    const res = await api(`/api/invites/${encodeURIComponent(inviteToken)}/accept`, { method: 'POST' });
+    toast(`Joined ${res.name}!`);
+    window.history.replaceState({}, '', `/${res.slug}`);
+    return res.slug;
+  } catch (err) {
+    toast(err.message);
+    return null;
+  }
+}
+
+async function loadBootstrap() {
+  const joinedSlug = await handleInviteIfPresent();
+  const me = await api('/api/me');
+  households = me.households || [];
+
+  el('user-area').classList.remove('hidden');
+
+  if (households.length === 0) {
+    showView('view-create-household');
+    return;
+  }
+
+  const { slug, pairCode } = parseRoute();
+  const preferredSlug = joinedSlug || slug;
+  const target = households.find((h) => h.slug === preferredSlug) || households[0];
+  await openHousehold(target.slug);
+
+  if (pairCode) {
+    el('input-pair-code').value = pairCode.replace(/\D/g, '').slice(0, 6);
+    el('modal-add-tv').classList.remove('hidden');
+  }
+}
+
+async function openHousehold(slug) {
+  const data = await api(`/api/households/${encodeURIComponent(slug)}`);
+  activeHousehold = data.household;
+  tvs = data.tvs || [];
+
+  if (window.location.pathname !== `/${slug}`) {
+    window.history.replaceState({}, '', `/${slug}`);
+  }
+
+  const select = el('household-select');
+  select.innerHTML = households
+    .map((h) => `<option value="${h.slug}" ${h.slug === slug ? 'selected' : ''}>${escapeHtml(h.name)}</option>`)
+    .join('');
+  select.classList.toggle('hidden', households.length < 2);
+
+  el('dash-hh-name').textContent = activeHousehold.name;
+  el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
+  renderTvs();
+  renderMembers(data.members || []);
+  showView('view-dashboard');
+  connectHouseholdWs(activeHousehold.slug);
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+function getLiveRemaining(tv) {
+  if (tv.isLocked) return 0;
+  if (!tv.isPaused && tv.timerEndsAt) {
+    return Math.max(0, Math.ceil((tv.timerEndsAt - Date.now()) / 1000));
+  }
+  return tv.remainingSeconds || 0;
+}
+
+function renderTvs() {
+  const grid = el('tv-grid');
+  const empty = el('tv-empty');
+  el('dash-hh-meta').textContent = `${tvs.length} TV${tvs.length === 1 ? '' : 's'} paired • Live sync`;
+
+  if (tvs.length === 0) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+
+  empty.classList.add('hidden');
+  grid.innerHTML = tvs.map((tv) => {
+    const rem = getLiveRemaining(tv);
+    const statusLabel = tv.isLocked
+      ? 'LOCKED'
+      : tv.isPaused
+        ? 'PAUSED'
+        : rem > 0
+          ? formatDuration(rem)
+          : 'FREE';
+
+    return `
+      <article class="tv-card ${tv.isLocked ? 'is-locked' : ''}" data-tv-id="${tv.id}">
+        <div class="tv-card-top">
+          <div>
+            <h3 class="tv-name">${escapeHtml(tv.name)}</h3>
+            <div class="tv-pills">
+              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : '○ Offline'}</span>
+              <span class="pill">${tv.isAwake ? 'Awake' : 'Asleep'}</span>
+              ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
+              ${tv.isPaused ? '<span class="pill paused">Paused</span>' : ''}
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair TV">🗑️</button>
+        </div>
+
+        <div class="tv-timer-box">
+          <div class="tv-countdown" data-countdown="${tv.id}">${statusLabel}</div>
+        </div>
+
+        <div class="tv-controls">
+          <button class="btn btn-primary btn-sm" data-action="start-10" data-tv="${tv.id}">10 min</button>
+          <button class="btn btn-ghost btn-sm" data-action="custom" data-tv="${tv.id}">Custom</button>
+          <button class="btn btn-ghost btn-sm" data-action="add-5" data-tv="${tv.id}">+5 min</button>
+        </div>
+
+        <div class="tv-controls-secondary">
+          <button class="btn btn-warning btn-sm" data-action="${tv.isPaused ? 'resume' : 'pause'}" data-tv="${tv.id}">
+            ${tv.isPaused ? '▶ Resume' : '⏸ Pause'}
+          </button>
+          ${tv.isLocked
+            ? `<button class="btn btn-success btn-sm" data-action="unlock" data-tv="${tv.id}">🔓 Unlock</button>`
+            : `<button class="btn btn-danger btn-sm" data-action="lock" data-tv="${tv.id}">🔒 Lock Now</button>`}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderMembers(members) {
+  el('family-members-list').innerHTML = members.map((m) => `
+    <div class="member-row">
+      <div>
+        <strong>${escapeHtml(m.name || m.email)}</strong>
+        <div class="muted" style="font-size:12px">${escapeHtml(m.email)}</div>
+      </div>
+      <span class="pill">${escapeHtml(m.role)}</span>
+    </div>
+  `).join('');
+}
+
+async function connectHouseholdWs(slug) {
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+  if (!currentUser) return;
+  idToken = await currentUser.getIdToken();
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${window.location.host}/ws/client?token=${encodeURIComponent(idToken)}&household=${encodeURIComponent(slug)}`);
+
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'tv_list') {
+        tvs = msg.tvs || [];
+        renderTvs();
+      } else if (msg.type === 'tv_update' && msg.tv) {
+        const idx = tvs.findIndex((t) => t.id === msg.tv.id);
+        if (idx >= 0) tvs[idx] = msg.tv;
+        else tvs.push(msg.tv);
+        renderTvs();
+      }
+    } catch {}
+  };
+
+  ws.onclose = () => {
+    setTimeout(() => {
+      if (activeHousehold?.slug === slug && currentUser) {
+        connectHouseholdWs(slug);
+      }
+    }, 3000);
+  };
+}
+
+// Smooth 1s local countdown tick
+setInterval(() => {
+  for (const tv of tvs) {
+    const node = document.querySelector(`[data-countdown="${tv.id}"]`);
+    if (!node) continue;
+    const rem = getLiveRemaining(tv);
+    node.textContent = tv.isLocked ? 'LOCKED' : tv.isPaused ? 'PAUSED' : rem > 0 ? formatDuration(rem) : 'FREE';
+  }
+}, 1000);
+
+// ── Event Handlers ──
+el('btn-google-signin').addEventListener('click', async () => {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+      await signInWithRedirect(auth, provider);
+    } else {
+      toast(err.message || 'Sign-in failed');
+    }
+  }
+});
+
+el('btn-signout').addEventListener('click', () => signOut(auth));
+
+el('household-select').addEventListener('change', (e) => openHousehold(e.target.value));
+
+el('form-create-household').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const name = el('input-hh-name').value.trim();
+    const slug = el('input-hh-slug').value.trim();
+    const created = await api('/api/households', {
+      method: 'POST',
+      body: JSON.stringify({ name, slug })
+    });
+    households.push(created);
+    await openHousehold(created.slug);
+    toast('Household created!');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('btn-open-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
+el('btn-empty-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
+el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
+
+el('btn-new-household').addEventListener('click', () => {
+  el('modal-family').classList.add('hidden');
+  showView('view-create-household');
+});
+
+document.querySelectorAll('[data-close]').forEach((btn) => {
+  btn.addEventListener('click', () => el(btn.dataset.close).classList.add('hidden'));
+});
+
+el('form-add-tv').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const code = el('input-pair-code').value;
+    const name = el('input-tv-name').value.trim();
+    await api('/api/tvs/pair', {
+      method: 'POST',
+      body: JSON.stringify({ code, name, householdSlug: activeHousehold.slug })
+    });
+    el('modal-add-tv').classList.add('hidden');
+    el('input-pair-code').value = '';
+    el('input-tv-name').value = '';
+    await openHousehold(activeHousehold.slug);
+    toast(`${name} paired!`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('form-invite').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const email = el('input-invite-email').value.trim() || null;
+    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/invites`, {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    });
+    el('invite-url-output').value = res.inviteUrl;
+    el('invite-result-box').classList.remove('hidden');
+    toast('Invite link ready!');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('btn-copy-invite').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(el('invite-url-output').value);
+  toast('Invite link copied!');
+});
+
+el('tv-grid').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const tvId = btn.dataset.tv;
+
+  try {
+    if (action === 'custom') {
+      customTimerTvId = tvId;
+      el('modal-custom-timer').classList.remove('hidden');
+      return;
+    }
+    if (action === 'unpair') {
+      if (!confirm('Remove this TV from your household?')) return;
+      await api(`/api/tvs/${encodeURIComponent(tvId)}`, { method: 'DELETE' });
+      tvs = tvs.filter((t) => t.id !== tvId);
+      renderTvs();
+      toast('TV removed');
+      return;
+    }
+
+    const body = action === 'start-10'
+      ? { action: 'start', minutes: 10 }
+      : action === 'add-5'
+        ? { action: 'add', minutes: 5 }
+        : { action };
+
+    const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    const idx = tvs.findIndex((t) => t.id === tvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    renderTvs();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('form-custom-timer').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!customTimerTvId) return;
+  try {
+    const minutes = Number(el('input-custom-minutes').value || 30);
+    const res = await api(`/api/tvs/${encodeURIComponent(customTimerTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'start', minutes })
+    });
+    const idx = tvs.findIndex((t) => t.id === customTimerTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    el('modal-custom-timer').classList.add('hidden');
+    renderTvs();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+getRedirectResult(auth).catch(() => {});
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  if (!user) {
+    idToken = null;
+    if (ws) ws.close();
+    el('user-area').classList.add('hidden');
+    await handleInviteIfPresent();
+    showView('view-signin');
+    return;
+  }
+
+  try {
+    idToken = await user.getIdToken();
+    await loadBootstrap();
+  } catch (err) {
+    toast(err.message || 'Failed to load dashboard');
+    showView('view-signin');
+  }
+});

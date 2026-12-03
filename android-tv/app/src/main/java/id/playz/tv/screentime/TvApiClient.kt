@@ -1,0 +1,117 @@
+package id.playz.tv.screentime
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class PairCodeResponse(
+    val code: String,
+    val displayCode: String,
+    val pairUrl: String
+)
+
+data class PairStatusResponse(
+    val paired: Boolean,
+    val expired: Boolean,
+    val deviceToken: String?,
+    val tvId: String?,
+    val tvName: String?
+)
+
+class TvApiClient {
+    val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
+        .build()
+
+    private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+
+    fun requestPairCode(): PairCodeResponse {
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/pair/request")
+            .post("{}".toRequestBody(jsonMedia))
+            .build()
+        http.newCall(req).execute().use { res ->
+            val body = res.body?.string() ?: "{}"
+            val obj = JSONObject(body)
+            return PairCodeResponse(
+                code = obj.getString("code"),
+                displayCode = obj.getString("displayCode"),
+                pairUrl = obj.getString("pairUrl")
+            )
+        }
+    }
+
+    fun checkPairStatus(code: String): PairStatusResponse {
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/pair/status?code=$code")
+            .get()
+            .build()
+        http.newCall(req).execute().use { res ->
+            val body = res.body?.string() ?: "{}"
+            val obj = JSONObject(body)
+            return PairStatusResponse(
+                paired = obj.optBoolean("paired", false),
+                expired = obj.optBoolean("expired", false) || res.code == 404,
+                deviceToken = obj.optString("deviceToken", "").takeIf { it.isNotEmpty() },
+                tvId = obj.optString("tvId", "").takeIf { it.isNotEmpty() },
+                tvName = obj.optString("tvName", "").takeIf { it.isNotEmpty() }
+            )
+        }
+    }
+
+    fun pollState(deviceToken: String): TvLockState? {
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/poll")
+            .addHeader("x-device-token", deviceToken)
+            .get()
+            .build()
+        http.newCall(req).execute().use { res ->
+            if (res.code == 401) throw SecurityException("Unpaired")
+            if (!res.isSuccessful) return null
+            val obj = JSONObject(res.body?.string() ?: "{}")
+            return parseState(obj)
+        }
+    }
+
+    fun sendAck(deviceToken: String, isAwake: Boolean, enforcementMode: String) {
+        val payload = JSONObject()
+            .put("isAwake", isAwake)
+            .put("appVersion", BuildConfig.VERSION_NAME)
+            .put("enforcementMode", enforcementMode)
+            .toString()
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/ack")
+            .addHeader("x-device-token", deviceToken)
+            .post(payload.toRequestBody(jsonMedia))
+            .build()
+        try {
+            http.newCall(req).execute().close()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun connectWebSocket(deviceToken: String, listener: WebSocketListener): WebSocket {
+        val req = Request.Builder()
+            .url("${BuildConfig.WS_BASE_URL}/ws/tv?token=$deviceToken")
+            .build()
+        return http.newWebSocket(req, listener)
+    }
+
+    companion object {
+        fun parseState(obj: JSONObject): TvLockState {
+            val isLocked = obj.optBoolean("isLocked", false)
+            val isPaused = obj.optBoolean("isPaused", false)
+            val rem = obj.optInt("remainingSeconds", 0)
+            val endsAt = if (obj.isNull("timerEndsAt")) 0L else obj.optLong("timerEndsAt", 0L)
+            val name = obj.optString("name", obj.optString("tvName", "Living Room TV"))
+            return TvLockState(isLocked, isPaused, rem, endsAt, name)
+        }
+    }
+}

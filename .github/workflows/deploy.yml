@@ -1,0 +1,63 @@
+name: Deploy to Server
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Doppler CLI
+        uses: dopplerhq/cli-action@v3
+
+      - name: Generate .env file from Doppler
+        run: |
+          doppler secrets download --no-file --format env > .env
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+
+      - name: Fetch secrets for deployment
+        uses: dopplerhq/secrets-fetch-action@v1.2.0
+        with:
+          doppler-token: ${{ secrets.DOPPLER_TOKEN }}
+          inject-env-vars: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Server Tests
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+
+      - name: Create deployment archive
+        run: |
+          tar --warning=no-file-changed \
+              --exclude='.git' \
+              --exclude='node_modules' \
+              --exclude='android-tv' \
+              --exclude='*.log' \
+              -czf /tmp/app.tar.gz .
+          mv /tmp/app.tar.gz ./app.tar.gz
+
+      - name: Copy archive and Deploy to Server
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ env.SERVER_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H -T 10 ${{ env.SERVER_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
+
+          ssh $SSH_OPTS ${{ env.SERVER_USER }}@${{ env.SERVER_HOST }} "mkdir -p ~/tv-screen-time"
+          scp $SSH_OPTS app.tar.gz ${{ env.SERVER_USER }}@${{ env.SERVER_HOST }}:~/tv-screen-time/app.tar.gz
+          ssh $SSH_OPTS ${{ env.SERVER_USER }}@${{ env.SERVER_HOST }} "cd ~/tv-screen-time && tar -xzf app.tar.gz && rm -f app.tar.gz && chmod +x deploy.sh && ./deploy.sh"

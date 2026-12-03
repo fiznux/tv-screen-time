@@ -1,0 +1,18 @@
+{
+  "name": "tv-screen-time-server",
+  "version": "1.0.0",
+  "description": "Multi-user, multi-TV Screen Time Control server & web dashboard for tv.playz.id",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jose": "^5.9.6",
+    "ws": "^8.18.0"
+  }
+}

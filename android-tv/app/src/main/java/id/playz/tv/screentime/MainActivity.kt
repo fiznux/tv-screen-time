@@ -1,0 +1,230 @@
+package id.playz.tv.screentime
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.View
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var store: StateStore
+    private val api = TvApiClient()
+    private val executor = Executors.newSingleThreadExecutor()
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var activeCode: String? = null
+    private var pollingPair = false
+
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent == null) return
+            val isLocked = intent.getBooleanExtra("is_locked", false)
+            val isPaused = intent.getBooleanExtra("is_paused", false)
+            val rem = intent.getIntExtra("remaining_seconds", 0)
+            val tvName = intent.getStringExtra("tv_name") ?: "TV"
+            val wsConnected = intent.getBooleanExtra("ws_connected", false)
+            updatePairedUi(TvLockState(isLocked, isPaused, rem, 0L, tvName), wsConnected)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        store = StateStore(this)
+
+        findViewById<Button>(R.id.btnRefreshCode).setOnClickListener { requestNewPairCode() }
+
+        findViewById<Button>(R.id.btnOverlayPermission).setOnClickListener {
+            showOverlayDisclosureAndRequest()
+        }
+
+        val btnA11y = findViewById<Button>(R.id.btnAccessibilityPermission)
+        if (BuildConfig.ENABLE_ACCESSIBILITY_SERVICE) {
+            btnA11y.visibility = View.VISIBLE
+            btnA11y.setOnClickListener { showAccessibilityDisclosureAndRequest() }
+        }
+
+        val filter = IntentFilter(ScreenTimeService.ACTION_STATE_UPDATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(stateReceiver, filter)
+        }
+
+        if (store.deviceToken != null) {
+            startScreenTimeService()
+            showPairedPanel()
+        } else {
+            showPairingPanel()
+            requestNewPairCode()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissionButtons()
+    }
+
+    private fun refreshPermissionButtons() {
+        val overlayBtn = findViewById<Button>(R.id.btnOverlayPermission)
+        overlayBtn.text = if (Settings.canDrawOverlays(this)) {
+            "Display Over Apps: Granted"
+        } else {
+            "Grant Display Over Apps"
+        }
+    }
+
+    private fun showOverlayDisclosureAndRequest() {
+        AlertDialog.Builder(this)
+            .setTitle("Display Over Other Apps")
+            .setMessage(
+                "Screen Time Control requires 'Display over other apps' permission so it can show the full-screen lock screen over streaming apps (Netflix, YouTube, etc.) when your family timer expires."
+            )
+            .setPositiveButton("Continue to Settings") { _, _ ->
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAccessibilityDisclosureAndRequest() {
+        AlertDialog.Builder(this)
+            .setTitle("Optional Accessibility Lock Guard")
+            .setMessage(
+                "Screen Time Control Lock Guard uses Android AccessibilityService solely to detect when a user exits the lock screen (e.g. pressing Home) while the TV is locked and immediately bring the lock screen back. No personal data or screen content is read or transmitted."
+            )
+            .setPositiveButton("Open Accessibility Settings") { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showPairingPanel() {
+        findViewById<LinearLayout>(R.id.panelPairing).visibility = View.VISIBLE
+        findViewById<LinearLayout>(R.id.panelPaired).visibility = View.GONE
+    }
+
+    private fun showPairedPanel() {
+        findViewById<LinearLayout>(R.id.panelPairing).visibility = View.GONE
+        findViewById<LinearLayout>(R.id.panelPaired).visibility = View.VISIBLE
+        updatePairedUi(store.loadState(), false)
+    }
+
+    private fun updatePairedUi(state: TvLockState, wsConnected: Boolean) {
+        findViewById<TextView>(R.id.txtTvName).text = state.tvName
+        findViewById<TextView>(R.id.txtTimerState).text = when {
+            state.isLocked -> "LOCKED"
+            state.isPaused -> "PAUSED (${formatSeconds(state.remainingSeconds)})"
+            state.remainingSeconds > 0 -> "TIME LEFT: ${formatSeconds(state.remainingSeconds)}"
+            else -> "FREE (No active timer)"
+        }
+        findViewById<TextView>(R.id.txtConnectionState).text =
+            if (wsConnected) "Connected live to tv.playz.id" else "Syncing with tv.playz.id..."
+    }
+
+    private fun formatSeconds(secs: Int): String {
+        val m = secs / 60
+        val s = secs % 60
+        return String.format("%02d:%02d", m, s)
+    }
+
+    private fun requestNewPairCode() {
+        pollingPair = false
+        executor.execute {
+            try {
+                val res = api.requestPairCode()
+                activeCode = res.code
+                val qr = generateQrBitmap(res.pairUrl, 400)
+                handler.post {
+                    findViewById<TextView>(R.id.txtPairCode).text = res.displayCode
+                    findViewById<ImageView>(R.id.imgQrCode).setImageBitmap(qr)
+                    pollingPair = true
+                    pollPairStatusLoop()
+                }
+            } catch (_: Exception) {
+                handler.post {
+                    findViewById<TextView>(R.id.txtPairCode).text = "RETRY"
+                }
+            }
+        }
+    }
+
+    private fun pollPairStatusLoop() {
+        val code = activeCode ?: return
+        if (!pollingPair || store.deviceToken != null) return
+
+        executor.execute {
+            try {
+                val status = api.checkPairStatus(code)
+                if (status.paired && status.deviceToken != null) {
+                    store.deviceToken = status.deviceToken
+                    store.tvId = status.tvId
+                    store.saveState(TvLockState(tvName = status.tvName ?: "Living Room TV"))
+                    pollingPair = false
+                    handler.post {
+                        startScreenTimeService()
+                        showPairedPanel()
+                    }
+                    return@execute
+                }
+                if (status.expired) {
+                    handler.post { requestNewPairCode() }
+                    return@execute
+                }
+            } catch (_: Exception) {
+            }
+            handler.postDelayed({ pollPairStatusLoop() }, 2500L)
+        }
+    }
+
+    private fun startScreenTimeService() {
+        val intent = Intent(this, ScreenTimeService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+    }
+
+    private fun generateQrBitmap(text: String, size: Int): Bitmap {
+        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
+        for (x in 0 until size) {
+            for (y in 0 until size) {
+                bmp.setPixel(x, y, if (matrix.get(x, y)) Color.BLACK else Color.WHITE)
+            }
+        }
+        return bmp
+    }
+
+    override fun onDestroy() {
+        pollingPair = false
+        try {
+            unregisterReceiver(stateReceiver)
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
+    }
+}

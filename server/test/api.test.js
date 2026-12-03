@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-st-test-'));
+process.env.DATA_DIR = tmpDir;
+process.env.ALLOW_DEV_AUTH = 'true';
+process.env.NODE_ENV = 'test';
+
+const { server } = await import('../src/server.js');
+
+let baseUrl = '';
+
+test.before(async () => {
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+async function api(pathname, { method = 'GET', token, body } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+test('full multi-user household, invite, TV pairing, timer & lock flow', async () => {
+  const dadToken = 'dev:uid-dad:dad@example.com:Dad';
+  const momToken = 'dev:uid-mom:mom@example.com:Mom';
+
+  // 1. Dad creates household
+  const hh = await api('/api/households', {
+    method: 'POST',
+    token: dadToken,
+    body: { name: 'Keluarga Harmoni', slug: 'keluarga-harmoni' }
+  });
+  assert.equal(hh.status, 201);
+  assert.equal(hh.data.slug, 'keluarga-harmoni');
+
+  // 2. Dad creates invite link for Mom
+  const inv = await api('/api/households/keluarga-harmoni/invites', {
+    method: 'POST',
+    token: dadToken,
+    body: { email: 'mom@example.com' }
+  });
+  assert.equal(inv.status, 201);
+  assert.ok(inv.data.token);
+
+  // 3. Mom accepts invite
+  const acc = await api(`/api/invites/${inv.data.token}/accept`, {
+    method: 'POST',
+    token: momToken
+  });
+  assert.equal(acc.status, 200);
+  assert.equal(acc.data.slug, 'keluarga-harmoni');
+
+  // 4. TV requests 6-digit pairing code
+  const pairReq = await api('/api/tv/pair/request', { method: 'POST' });
+  assert.equal(pairReq.status, 200);
+  assert.equal(pairReq.data.code.length, 6);
+
+  // 5. Dad pairs the TV
+  const pairRes = await api('/api/tvs/pair', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      code: pairReq.data.code,
+      name: 'Living Room',
+      householdSlug: 'keluarga-harmoni'
+    }
+  });
+  assert.equal(pairRes.status, 201);
+  const tvId = pairRes.data.tv.id;
+
+  // 6. TV polls pairing status and gets persistent deviceToken
+  const statusRes = await api(`/api/tv/pair/status?code=${pairReq.data.code}`);
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.data.paired, true);
+  assert.ok(statusRes.data.deviceToken.startsWith('tv_'));
+
+  // 7. Mom starts a 10 min timer on the shared TV
+  const startRes = await api(`/api/tvs/${tvId}/control`, {
+    method: 'POST',
+    token: momToken,
+    body: { action: 'start', minutes: 10 }
+  });
+  assert.equal(startRes.status, 200);
+  assert.equal(startRes.data.tv.isLocked, false);
+  assert.ok(startRes.data.tv.remainingSeconds >= 595);
+
+  // 8. TV polls state via deviceToken
+  const pollRes = await fetch(`${baseUrl}/api/tv/poll`, {
+    headers: { 'x-device-token': statusRes.data.deviceToken }
+  });
+  assert.equal(pollRes.status, 200);
+  const pollData = await pollRes.json();
+  assert.equal(pollData.name, 'Living Room');
+  assert.equal(pollData.isLocked, false);
+  assert.ok(pollData.remainingSeconds >= 595);
+
+  // 9. Dad locks TV immediately
+  const lockRes = await api(`/api/tvs/${tvId}/control`, {
+    method: 'POST',
+    token: dadToken,
+    body: { action: 'lock' }
+  });
+  assert.equal(lockRes.status, 200);
+  assert.equal(lockRes.data.tv.isLocked, true);
+  assert.equal(lockRes.data.tv.remainingSeconds, 0);
+
+  // 10. Mom unlocks TV
+  const unlockRes = await api(`/api/tvs/${tvId}/control`, {
+    method: 'POST',
+    token: momToken,
+    body: { action: 'unlock' }
+  });
+  assert.equal(unlockRes.status, 200);
+  assert.equal(unlockRes.data.tv.isLocked, false);
+});

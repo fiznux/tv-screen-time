@@ -1,0 +1,635 @@
+import express from 'express';
+import cors from 'cors';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import {
+  db,
+  runInTransaction,
+  generateId,
+  generateDeviceToken,
+  generateInviteToken,
+  generateSixDigitCode,
+  slugify
+} from './db.js';
+import { requireAuth, verifyFirebaseToken, upsertUserAndAcceptEmailInvites } from './auth.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const PORT = Number(process.env.PORT || 8080);
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || 'https://tv.playz.id').replace(/\/+$/, '');
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+
+// Live WebSocket connection registries
+// tvConnections: Map<tvId, Set<WebSocket>>
+// clientConnections: Map<householdId, Set<WebSocket>>
+const tvConnections = new Map();
+const clientConnections = new Map();
+
+function computeLiveTvState(row, now = Date.now()) {
+  let remainingSeconds = Number(row.remaining_seconds || 0);
+  let isLocked = Boolean(row.is_locked);
+  const isPaused = Boolean(row.is_paused);
+
+  if (!isLocked && !isPaused && row.timer_ends_at) {
+    remainingSeconds = Math.max(0, Math.ceil((row.timer_ends_at - now) / 1000));
+    if (remainingSeconds <= 0) {
+      isLocked = true;
+      remainingSeconds = 0;
+    }
+  }
+
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    name: row.name,
+    isOnline: Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0,
+    isAwake: Boolean(row.is_awake),
+    isLocked,
+    isPaused,
+    remainingSeconds,
+    timerEndsAt: row.timer_ends_at || null,
+    lastSeenAt: row.last_seen_at || null,
+    appVersion: row.app_version || null,
+    enforcementMode: row.enforcement_mode || 'overlay',
+    serverTime: now
+  };
+}
+
+function sendJson(ws, payload) {
+  if (ws.readyState === 1) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function broadcastTvState(tvId) {
+  const row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tvId);
+  if (!row) return;
+  const state = computeLiveTvState(row);
+
+  const tvSockets = tvConnections.get(tvId);
+  if (tvSockets) {
+    for (const ws of tvSockets) {
+      sendJson(ws, { type: 'state', ...state });
+    }
+  }
+
+  const hSockets = clientConnections.get(row.household_id);
+  if (hSockets) {
+    for (const ws of hSockets) {
+      sendJson(ws, { type: 'tv_update', tv: state });
+    }
+  }
+}
+
+function broadcastHouseholdRefresh(householdId) {
+  const hSockets = clientConnections.get(householdId);
+  if (!hSockets) return;
+  const tvs = db.prepare('SELECT * FROM tvs WHERE household_id = ? ORDER BY created_at ASC').all(householdId)
+    .map((r) => computeLiveTvState(r));
+  for (const ws of hSockets) {
+    sendJson(ws, { type: 'tv_list', tvs });
+  }
+}
+
+function getUserHouseholdBySlug(slug, uid) {
+  return db.prepare(`
+    SELECT h.*, hm.role
+    FROM households h
+    JOIN household_members hm ON hm.household_id = h.id
+    WHERE h.slug = ? AND hm.uid = ?
+  `).get(slug, uid);
+}
+
+function getTvForUser(tvId, uid) {
+  return db.prepare(`
+    SELECT t.*
+    FROM tvs t
+    JOIN household_members hm ON hm.household_id = t.household_id
+    WHERE t.id = ? AND hm.uid = ?
+  `).get(tvId, uid);
+}
+
+// ── Healthcheck ──
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'tv-screen-time', time: Date.now() });
+});
+
+// ── Current user & households ──
+app.get('/api/me', requireAuth, (req, res) => {
+  const households = db.prepare(`
+    SELECT h.id, h.slug, h.name, h.owner_uid, hm.role,
+           (SELECT COUNT(*) FROM tvs t WHERE t.household_id = h.id) AS tv_count,
+           (SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id) AS member_count
+    FROM households h
+    JOIN household_members hm ON hm.household_id = h.id
+    WHERE hm.uid = ?
+    ORDER BY h.created_at ASC
+  `).all(req.user.uid);
+
+  res.json({ user: req.user, households });
+});
+
+// ── Create household ──
+app.post('/api/households', requireAuth, (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 60) || `${req.user.name}'s Home`;
+  let slug = slugify(req.body?.slug || name);
+  const exists = db.prepare('SELECT id FROM households WHERE slug = ?').get(slug);
+  if (exists) {
+    slug = `${slug}-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  const id = generateId('hh_');
+  const now = Date.now();
+
+  runInTransaction(() => {
+    db.prepare(`
+      INSERT INTO households (id, slug, name, owner_uid, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(id, slug, name, req.user.uid, now);
+
+    db.prepare(`
+      INSERT INTO household_members (household_id, uid, email, role, joined_at)
+      VALUES (?, ?, ?, 'owner', ?)
+    `).run(id, req.user.uid, req.user.email, now);
+  });
+
+  res.status(201).json({ id, slug, name, role: 'owner' });
+});
+
+// ── Get household details, members, and TVs ──
+app.get('/api/households/:slug', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found or access denied' });
+  }
+
+  const members = db.prepare(`
+    SELECT u.uid, u.email, u.name, u.picture, hm.role, hm.joined_at
+    FROM household_members hm
+    JOIN users u ON u.uid = hm.uid
+    WHERE hm.household_id = ?
+    ORDER BY hm.joined_at ASC
+  `).all(household.id);
+
+  const tvs = db.prepare(`
+    SELECT * FROM tvs WHERE household_id = ? ORDER BY created_at ASC
+  `).all(household.id).map((r) => computeLiveTvState(r));
+
+  const invites = db.prepare(`
+    SELECT token, invited_email, created_at, expires_at
+    FROM household_invites
+    WHERE household_id = ? AND expires_at > ?
+    ORDER BY created_at DESC
+  `).all(household.id, Date.now());
+
+  res.json({ household, members, tvs, invites });
+});
+
+// ── Create household invite (by email and/or shareable link) ──
+app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found or access denied' });
+  }
+
+  const invitedEmail = req.body?.email ? String(req.body.email).trim().toLowerCase() : null;
+  const token = generateInviteToken();
+  const now = Date.now();
+  const expiresAt = now + 7 * 24 * 60 * 60 * 1000; // 7 days
+
+  db.prepare(`
+    INSERT INTO household_invites (token, household_id, invited_email, created_by_uid, created_at, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(token, household.id, invitedEmail, req.user.uid, now, expiresAt);
+
+  // If that user already signed in before, add them right away too
+  if (invitedEmail) {
+    const existingUser = db.prepare('SELECT uid, email FROM users WHERE LOWER(email) = LOWER(?)').get(invitedEmail);
+    if (existingUser) {
+      db.prepare(`
+        INSERT OR IGNORE INTO household_members (household_id, uid, email, role, joined_at)
+        VALUES (?, ?, ?, 'member', ?)
+      `).run(household.id, existingUser.uid, existingUser.email, now);
+    }
+  }
+
+  res.status(201).json({
+    token,
+    invitedEmail,
+    inviteUrl: `${PUBLIC_BASE_URL}/invite/${token}`,
+    expiresAt
+  });
+});
+
+// ── Public invite preview ──
+app.get('/api/invites/:token', (req, res) => {
+  const row = db.prepare(`
+    SELECT i.token, i.invited_email, i.expires_at, h.name AS household_name, h.slug AS household_slug
+    FROM household_invites i
+    JOIN households h ON h.id = i.household_id
+    WHERE i.token = ?
+  `).get(req.params.token);
+
+  if (!row || row.expires_at < Date.now()) {
+    return res.status(404).json({ error: 'Invite link is invalid or expired' });
+  }
+  res.json(row);
+});
+
+// ── Accept invite ──
+app.post('/api/invites/:token/accept', requireAuth, (req, res) => {
+  const row = db.prepare(`
+    SELECT i.*, h.slug, h.name
+    FROM household_invites i
+    JOIN households h ON h.id = i.household_id
+    WHERE i.token = ?
+  `).get(req.params.token);
+
+  if (!row || row.expires_at < Date.now()) {
+    return res.status(404).json({ error: 'Invite link is invalid or expired' });
+  }
+
+  db.prepare(`
+    INSERT OR IGNORE INTO household_members (household_id, uid, email, role, joined_at)
+    VALUES (?, ?, ?, 'member', ?)
+  `).run(row.household_id, req.user.uid, req.user.email, Date.now());
+
+  res.json({ ok: true, slug: row.slug, name: row.name });
+});
+
+// ── Pair a TV using its 6-digit code ──
+app.post('/api/tvs/pair', requireAuth, (req, res) => {
+  const rawCode = String(req.body?.code || '').replace(/\D/g, '');
+  const tvName = String(req.body?.name || '').trim().slice(0, 50) || 'Living Room TV';
+  const householdSlug = String(req.body?.householdSlug || '').trim();
+
+  if (rawCode.length !== 6) {
+    return res.status(400).json({ error: 'Enter the 6-digit pairing code shown on the TV' });
+  }
+
+  const household = getUserHouseholdBySlug(householdSlug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found' });
+  }
+
+  const pairing = db.prepare('SELECT * FROM pairing_codes WHERE code = ?').get(rawCode);
+  if (!pairing || pairing.expires_at < Date.now()) {
+    return res.status(404).json({ error: 'Pairing code expired or not found. Refresh code on TV.' });
+  }
+  if (pairing.paired_at) {
+    return res.status(409).json({ error: 'This code was already paired.' });
+  }
+
+  const tvId = generateId('tv_');
+  const deviceToken = generateDeviceToken();
+  const now = Date.now();
+
+  runInTransaction(() => {
+    db.prepare(`
+      INSERT INTO tvs (id, household_id, name, device_token, is_online, is_awake, is_locked, is_paused, remaining_seconds, created_at)
+      VALUES (?, ?, ?, ?, 0, 1, 0, 0, 0, ?)
+    `).run(tvId, household.id, tvName, deviceToken, now);
+
+    db.prepare(`
+      UPDATE pairing_codes
+      SET device_token = ?, tv_id = ?, household_id = ?, tv_name = ?, paired_at = ?
+      WHERE code = ?
+    `).run(deviceToken, tvId, household.id, tvName, now, rawCode);
+  });
+
+  const tv = computeLiveTvState(db.prepare('SELECT * FROM tvs WHERE id = ?').get(tvId));
+  broadcastHouseholdRefresh(household.id);
+  res.status(201).json({ tv });
+});
+
+// ── Instant TV controls ──
+app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) {
+    return res.status(404).json({ error: 'TV not found' });
+  }
+
+  const action = String(req.body?.action || '').trim();
+  const now = Date.now();
+  const live = computeLiveTvState(row, now);
+
+  if (action === 'start') {
+    const minutes = Math.max(1, Math.min(720, Number(req.body?.minutes || 10)));
+    const secs = Math.round(minutes * 60);
+    db.prepare(`
+      UPDATE tvs
+      SET is_locked = 0, is_paused = 0, remaining_seconds = ?, timer_ends_at = ?
+      WHERE id = ?
+    `).run(secs, now + secs * 1000, row.id);
+  } else if (action === 'add') {
+    const minutes = Math.max(1, Math.min(240, Number(req.body?.minutes || 5)));
+    const extraSecs = Math.round(minutes * 60);
+    const nextRemaining = (live.isLocked ? 0 : live.remainingSeconds) + extraSecs;
+    const nextEndsAt = live.isPaused ? null : now + nextRemaining * 1000;
+    db.prepare(`
+      UPDATE tvs
+      SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
+      WHERE id = ?
+    `).run(nextRemaining, nextEndsAt, row.id);
+  } else if (action === 'pause') {
+    if (!live.isLocked) {
+      db.prepare(`
+        UPDATE tvs SET is_paused = 1, remaining_seconds = ?, timer_ends_at = NULL WHERE id = ?
+      `).run(live.remainingSeconds, row.id);
+    }
+  } else if (action === 'resume') {
+    if (!live.isLocked && live.remainingSeconds > 0) {
+      db.prepare(`
+        UPDATE tvs SET is_paused = 0, timer_ends_at = ? WHERE id = ?
+      `).run(now + live.remainingSeconds * 1000, row.id);
+    }
+  } else if (action === 'lock') {
+    db.prepare(`
+      UPDATE tvs SET is_locked = 1, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
+    `).run(row.id);
+  } else if (action === 'unlock') {
+    db.prepare(`
+      UPDATE tvs SET is_locked = 0, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
+    `).run(row.id);
+  } else if (action === 'rename') {
+    const newName = String(req.body?.name || '').trim().slice(0, 50);
+    if (!newName) return res.status(400).json({ error: 'Name required' });
+    db.prepare('UPDATE tvs SET name = ? WHERE id = ?').run(newName, row.id);
+  } else {
+    return res.status(400).json({ error: `Unknown action: ${action}` });
+  }
+
+  broadcastTvState(row.id);
+  const updated = computeLiveTvState(db.prepare('SELECT * FROM tvs WHERE id = ?').get(row.id));
+  res.json({ tv: updated });
+});
+
+app.delete('/api/tvs/:id', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) return res.status(404).json({ error: 'TV not found' });
+  db.prepare('DELETE FROM tvs WHERE id = ?').run(row.id);
+
+  const sockets = tvConnections.get(row.id);
+  if (sockets) {
+    for (const ws of sockets) {
+      sendJson(ws, { type: 'unpaired' });
+      ws.close();
+    }
+    tvConnections.delete(row.id);
+  }
+
+  broadcastHouseholdRefresh(row.household_id);
+  res.json({ ok: true });
+});
+
+// ══════════════════════════════════════════════════════════════
+// 📺 Android TV Device Endpoints
+// ══════════════════════════════════════════════════════════════
+
+function getTvByDeviceToken(req) {
+  const authHeader = req.headers.authorization || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = req.headers['x-device-token'] || bearer || req.query.deviceToken || '';
+  if (!token) return null;
+  return db.prepare('SELECT * FROM tvs WHERE device_token = ?').get(String(token));
+}
+
+app.post('/api/tv/pair/request', (_req, res) => {
+  const code = generateSixDigitCode();
+  const now = Date.now();
+  const expiresAt = now + 10 * 60 * 1000; // 10 minutes
+  db.prepare(`
+    INSERT OR REPLACE INTO pairing_codes (code, device_token, tv_id, household_id, tv_name, paired_at, expires_at)
+    VALUES (?, NULL, NULL, NULL, NULL, NULL, ?)
+  `).run(code, expiresAt);
+
+  res.json({
+    code,
+    displayCode: `${code.slice(0, 3)}-${code.slice(3)}`,
+    pairUrl: `${PUBLIC_BASE_URL}/?pair=${code}`,
+    expiresInSeconds: 600
+  });
+});
+
+app.get('/api/tv/pair/status', (req, res) => {
+  const code = String(req.query.code || '').replace(/\D/g, '');
+  if (!code) return res.status(400).json({ error: 'Missing code' });
+
+  const row = db.prepare(`
+    SELECT p.*, h.name AS household_name
+    FROM pairing_codes p
+    LEFT JOIN households h ON h.id = p.household_id
+    WHERE p.code = ?
+  `).get(code);
+
+  if (!row || row.expires_at < Date.now()) {
+    return res.status(404).json({ expired: true, paired: false });
+  }
+
+  if (!row.paired_at || !row.device_token) {
+    return res.json({ paired: false, expired: false });
+  }
+
+  res.json({
+    paired: true,
+    expired: false,
+    deviceToken: row.device_token,
+    tvId: row.tv_id,
+    tvName: row.tv_name,
+    householdName: row.household_name || 'Home'
+  });
+});
+
+app.get('/api/tv/poll', (req, res) => {
+  const row = getTvByDeviceToken(req);
+  if (!row) return res.status(401).json({ error: 'Invalid or unpaired device token', unpaired: true });
+
+  const now = Date.now();
+  db.prepare('UPDATE tvs SET is_online = 1, last_seen_at = ? WHERE id = ?').run(now, row.id);
+  const state = computeLiveTvState({ ...row, is_online: 1, last_seen_at: now }, now);
+  res.json(state);
+});
+
+app.post('/api/tv/ack', (req, res) => {
+  const row = getTvByDeviceToken(req);
+  if (!row) return res.status(401).json({ error: 'Invalid device token', unpaired: true });
+
+  const now = Date.now();
+  const isAwake = req.body?.isAwake !== undefined ? (req.body.isAwake ? 1 : 0) : row.is_awake;
+  const appVersion = req.body?.appVersion ? String(req.body.appVersion).slice(0, 32) : row.app_version;
+  const enforcementMode = req.body?.enforcementMode ? String(req.body.enforcementMode).slice(0, 32) : row.enforcement_mode;
+
+  db.prepare(`
+    UPDATE tvs
+    SET is_online = 1, is_awake = ?, app_version = ?, enforcement_mode = ?, last_seen_at = ?
+    WHERE id = ?
+  `).run(isAwake, appVersion, enforcementMode, now, row.id);
+
+  broadcastTvState(row.id);
+  res.json({ ok: true });
+});
+
+// ── Static Web App & SPA Fallback ──
+app.use(express.static(PUBLIC_DIR));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/ws/')) {
+    return next();
+  }
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+// ══════════════════════════════════════════════════════════════
+// 🔌 WebSocket Server (/ws/tv and /ws/client)
+// ══════════════════════════════════════════════════════════════
+const server = http.createServer(app);
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', async (request, socket, head) => {
+  try {
+    const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+
+    if (url.pathname === '/ws/tv') {
+      const token = url.searchParams.get('token') || request.headers['x-device-token'] || '';
+      const tv = db.prepare('SELECT * FROM tvs WHERE device_token = ?').get(String(token));
+      if (!tv) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        ws.role = 'tv';
+        ws.tvId = tv.id;
+        ws.householdId = tv.household_id;
+        ws.isAlive = true;
+
+        if (!tvConnections.has(tv.id)) tvConnections.set(tv.id, new Set());
+        tvConnections.get(tv.id).add(ws);
+
+        db.prepare('UPDATE tvs SET is_online = 1, last_seen_at = ? WHERE id = ?').run(Date.now(), tv.id);
+        broadcastTvState(tv.id);
+
+        ws.on('pong', () => { ws.isAlive = true; });
+        ws.on('message', (raw) => {
+          try {
+            const msg = JSON.parse(raw.toString());
+            if (msg.type === 'heartbeat' || msg.type === 'ack') {
+              const now = Date.now();
+              const isAwake = msg.isAwake !== undefined ? (msg.isAwake ? 1 : 0) : undefined;
+              const enforcementMode = msg.enforcementMode ? String(msg.enforcementMode).slice(0, 32) : undefined;
+              db.prepare(`
+                UPDATE tvs
+                SET is_online = 1,
+                    is_awake = COALESCE(?, is_awake),
+                    enforcement_mode = COALESCE(?, enforcement_mode),
+                    last_seen_at = ?
+                WHERE id = ?
+              `).run(isAwake ?? null, enforcementMode ?? null, now, tv.id);
+              broadcastTvState(tv.id);
+            }
+          } catch {}
+        });
+
+        ws.on('close', () => {
+          const set = tvConnections.get(tv.id);
+          if (set) {
+            set.delete(ws);
+            if (set.size === 0) {
+              tvConnections.delete(tv.id);
+              db.prepare('UPDATE tvs SET is_online = 0, last_seen_at = ? WHERE id = ?').run(Date.now(), tv.id);
+              broadcastTvState(tv.id);
+            }
+          }
+        });
+      });
+      return;
+    }
+
+    if (url.pathname === '/ws/client') {
+      const token = url.searchParams.get('token') || '';
+      const slug = url.searchParams.get('household') || '';
+      const user = await verifyFirebaseToken(token);
+      upsertUserAndAcceptEmailInvites(user);
+      const household = getUserHouseholdBySlug(slug, user.uid);
+      if (!household) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        ws.role = 'client';
+        ws.householdId = household.id;
+        ws.isAlive = true;
+
+        if (!clientConnections.has(household.id)) clientConnections.set(household.id, new Set());
+        clientConnections.get(household.id).add(ws);
+
+        const tvs = db.prepare('SELECT * FROM tvs WHERE household_id = ? ORDER BY created_at ASC')
+          .all(household.id)
+          .map((r) => computeLiveTvState(r));
+        sendJson(ws, { type: 'tv_list', tvs });
+
+        ws.on('pong', () => { ws.isAlive = true; });
+        ws.on('close', () => {
+          const set = clientConnections.get(household.id);
+          if (set) {
+            set.delete(ws);
+            if (set.size === 0) clientConnections.delete(household.id);
+          }
+        });
+      });
+      return;
+    }
+
+    socket.destroy();
+  } catch {
+    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    socket.destroy();
+  }
+});
+
+// 1-second timer transition loop: auto-lock TVs whose countdown just reached 0
+setInterval(() => {
+  const now = Date.now();
+  const expired = db.prepare(`
+    SELECT id FROM tvs
+    WHERE is_locked = 0 AND is_paused = 0 AND timer_ends_at IS NOT NULL AND timer_ends_at <= ?
+  `).all(now);
+
+  for (const row of expired) {
+    db.prepare(`
+      UPDATE tvs
+      SET is_locked = 1, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL
+      WHERE id = ?
+    `).run(row.id);
+    broadcastTvState(row.id);
+  }
+}, 1000).unref();
+
+// WebSocket keepalive ping every 25s
+setInterval(() => {
+  for (const set of [...tvConnections.values(), ...clientConnections.values()]) {
+    for (const ws of set) {
+      if (!ws.isAlive) {
+        ws.terminate();
+        continue;
+      }
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }
+}, 25000).unref();
+
+if (process.env.NODE_ENV !== 'test') {
+  server.listen(PORT, () => {
+    console.log(`[tv-screen-time] Listening on :${PORT}`);
+  });
+}
+
+export { app, server };

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TV Screen Time Control — tv.playz.id</title>
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">📺</div>
+        <div>
+          <div class="brand-title">Screen Time Control</div>
+          <div class="brand-sub" id="topbar-subtitle">tv.playz.id</div>
+        </div>
+      </div>
+
+      <div id="user-area" class="user-area hidden">
+        <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
+        <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
+        <button id="btn-signout" class="btn btn-ghost btn-sm" title="Sign Out">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- View 1: Loading -->
+    <section id="view-loading" class="center-card">
+      <div class="spinner"></div>
+      <p class="muted">Connecting to tv.playz.id…</p>
+    </section>
+
+    <!-- View 2: Sign In -->
+    <section id="view-signin" class="center-card hidden">
+      <div class="hero-icon">🛡️</div>
+      <h1>Family TV Screen Time</h1>
+      <p class="muted" id="signin-subtitle">
+        Sign in with Google to manage all your Android TVs from any phone — no phone app needed.
+      </p>
+      <div id="invite-preview-banner" class="invite-banner hidden">
+        <strong id="invite-preview-text">You've been invited to a Household</strong>
+      </div>
+      <button id="btn-google-signin" class="btn btn-google">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.17 7.21 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.03 14.02A7.18 7.18 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.83 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+    </section>
+
+    <!-- View 3: Onboarding (Create First Household) -->
+    <section id="view-create-household" class="center-card hidden">
+      <div class="hero-icon">🏡</div>
+      <h2>Create Your Household</h2>
+      <p class="muted">Create a shared workspace for your family. You can invite your spouse or co-parent right after.</p>
+      <form id="form-create-household" class="stack-form">
+        <label class="field">
+          <span>Household Name</span>
+          <input id="input-hh-name" type="text" placeholder="e.g. Smith Family" required maxlength="60" />
+        </label>
+        <label class="field">
+          <span>Workspace URL Slug</span>
+          <div class="slug-preview">
+            <span>tv.playz.id/</span>
+            <input id="input-hh-slug" type="text" placeholder="smith-family" maxlength="36" />
+          </div>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Create Household</button>
+      </form>
+    </section>
+
+    <!-- View 4: Multi-TV Dashboard -->
+    <main id="view-dashboard" class="dashboard hidden">
+      <div class="dash-header">
+        <div>
+          <h2 id="dash-hh-name">My Household</h2>
+          <p class="muted" id="dash-hh-meta">0 TVs paired • Live sync</p>
+        </div>
+        <div class="dash-actions">
+          <button id="btn-open-add-tv" class="btn btn-primary">+ Add TV</button>
+        </div>
+      </div>
+
+      <div id="tv-grid" class="tv-grid"></div>
+      <div id="tv-empty" class="empty-state hidden">
+        <div class="empty-icon">📺</div>
+        <h3>No TVs Paired Yet</h3>
+        <p class="muted">Open <strong>Screen Time Control</strong> on your Android TV to get a 6-digit pairing code, then tap <strong>+ Add TV</strong>.</p>
+        <button id="btn-empty-add-tv" class="btn btn-primary">+ Add Your First TV</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal: Add TV -->
+  <div id="modal-add-tv" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Pair a New TV</h3>
+        <button type="button" class="btn-close" data-close="modal-add-tv">✕</button>
+      </div>
+      <form id="form-add-tv" class="stack-form">
+        <label class="field">
+          <span>6-Digit Pairing Code (shown on TV)</span>
+          <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input" />
+        </label>
+        <label class="field">
+          <span>TV Name</span>
+          <input id="input-tv-name" type="text" placeholder="e.g. Living Room, Kids Room" required maxlength="50" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Pair TV</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Family & Invites -->
+  <div id="modal-family" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Household Members & Invites</h3>
+        <button type="button" class="btn-close" data-close="modal-family">✕</button>
+      </div>
+      <div id="family-members-list" class="members-list"></div>
+      <hr class="divider" />
+      <form id="form-invite" class="stack-form">
+        <label class="field">
+          <span>Invite Partner / Co-Parent (Optional Google Email)</span>
+          <input id="input-invite-email" type="email" placeholder="wife@gmail.com (or leave blank for link only)" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Create Invite Link</button>
+      </form>
+      <div id="invite-result-box" class="invite-result hidden">
+        <input id="invite-url-output" type="text" readonly />
+        <button id="btn-copy-invite" type="button" class="btn btn-sm btn-primary">Copy</button>
+      </div>
+      <hr class="divider" />
+      <button id="btn-new-household" type="button" class="btn btn-ghost btn-block">+ Create Another Household</button>
+    </div>
+  </div>
+
+  <!-- Modal: Custom Timer -->
+  <div id="modal-custom-timer" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="custom-timer-title">Set Custom Time</h3>
+        <button type="button" class="btn-close" data-close="modal-custom-timer">✕</button>
+      </div>
+      <form id="form-custom-timer" class="stack-form">
+        <label class="field">
+          <span>Minutes (1 - 720)</span>
+          <input id="input-custom-minutes" type="number" min="1" max="720" value="45" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Start Timer</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+app.tar.gz
+
+# Android TV
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/
+android-tv/local.properties
+*.jks
+*.keystore

@@ -1,0 +1,192 @@
+package id.playz.tv.screentime
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class ScreenTimeService : Service() {
+    private lateinit var store: StateStore
+    private lateinit var overlay: LockOverlayManager
+    private val api = TvApiClient()
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var webSocket: WebSocket? = null
+    private var isRunning = false
+    private var wsConnected = false
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (!isRunning) return
+            val state = store.loadState()
+            applyLockState(state)
+            broadcastUiUpdate(state)
+            mainHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val pollFallbackRunnable = object : Runnable {
+        override fun run() {
+            if (!isRunning) return
+            val token = store.deviceToken
+            if (token != null && !wsConnected) {
+                executor.execute {
+                    try {
+                        val polled = api.pollState(token)
+                        if (polled != null) {
+                            store.saveState(polled)
+                            mainHandler.post { applyLockState(polled) }
+                        }
+                    } catch (_: SecurityException) {
+                        store.clearPairing()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            mainHandler.postDelayed(this, 8000L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        store = StateStore(this)
+        overlay = LockOverlayManager(this)
+        createNotificationChannel()
+        startForeground(101, buildNotification("Screen Time Control active"))
+        isRunning = true
+
+        // Immediately restore persisted lock state after reboot/restart
+        applyLockState(store.loadState())
+        mainHandler.post(tickRunnable)
+        mainHandler.post(pollFallbackRunnable)
+        connectSocket()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (webSocket == null && store.deviceToken != null) {
+            connectSocket()
+        }
+        return START_STICKY
+    }
+
+    private fun connectSocket() {
+        val token = store.deviceToken ?: return
+        webSocket?.close(1000, null)
+        webSocket = api.connectWebSocket(token, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                wsConnected = true
+                sendHeartbeat(webSocket)
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val obj = JSONObject(text)
+                    when (obj.optString("type")) {
+                        "state" -> {
+                            val next = TvApiClient.parseState(obj)
+                            store.saveState(next)
+                            mainHandler.post {
+                                applyLockState(next)
+                                broadcastUiUpdate(next)
+                            }
+                        }
+                        "unpaired" -> {
+                            store.clearPairing()
+                            mainHandler.post { overlay.hideLock() }
+                            stopSelf()
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                wsConnected = false
+                scheduleReconnect()
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                wsConnected = false
+                scheduleReconnect()
+            }
+        })
+    }
+
+    private fun sendHeartbeat(ws: WebSocket) {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val isAwake = pm.isInteractive
+        val mode = if (BuildConfig.ENABLE_ACCESSIBILITY_SERVICE) "overlay+accessibility" else "overlay"
+        val msg = JSONObject()
+            .put("type", "heartbeat")
+            .put("isAwake", isAwake)
+            .put("enforcementMode", mode)
+            .toString()
+        ws.send(msg)
+    }
+
+    private fun scheduleReconnect() {
+        if (!isRunning || store.deviceToken == null) return
+        mainHandler.postDelayed({ connectSocket() }, 4000L)
+    }
+
+    private fun applyLockState(state: TvLockState) {
+        if (state.isLocked) {
+            overlay.showLock(state.tvName)
+        } else {
+            overlay.hideLock()
+        }
+    }
+
+    private fun broadcastUiUpdate(state: TvLockState) {
+        val i = Intent(ACTION_STATE_UPDATE).setPackage(packageName).apply {
+            putExtra("is_locked", state.isLocked)
+            putExtra("is_paused", state.isPaused)
+            putExtra("remaining_seconds", state.remainingSeconds)
+            putExtra("tv_name", state.tvName)
+            putExtra("ws_connected", wsConnected)
+        }
+        sendBroadcast(i)
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel("screentime_fg", "Screen Time Control", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+        }
+    }
+
+    private fun buildNotification(text: String): Notification {
+        return NotificationCompat.Builder(this, "screentime_fg")
+            .setContentTitle("Screen Time Control")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setOngoing(true)
+            .build()
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        mainHandler.removeCallbacksAndMessages(null)
+        webSocket?.close(1000, null)
+        overlay.hideLock()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STATE_UPDATE = "id.playz.tv.screentime.STATE_UPDATE"
+    }
+}

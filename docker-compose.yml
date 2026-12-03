@@ -1,0 +1,34 @@
+services:
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: tv-screen-time-server
+    restart: unless-stopped
+    environment:
+      - PORT=8080
+      - DATA_DIR=/app/data
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-tv-easy-control}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://tv.playz.id}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - tv_screentime_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: tv-screen-time-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - server
+
+volumes:
+  tv_screentime_data:

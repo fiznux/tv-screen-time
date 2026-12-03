@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen Time Control</string>
+    <string name="accessibility_service_label">Screen Time Control Lock Guard</string>
+    <string name="accessibility_service_description">Keeps the Screen Time Control lock screen on top when TV screen time expires or a parent locks the TV.</string>
+</resources>
