@@ -63,8 +63,48 @@ function computeLiveTvState(row, now = Date.now()) {
     appVersion: row.app_version || null,
     enforcementMode: row.enforcement_mode || 'overlay',
     lastScreenshotAt: row.last_screenshot_at || null,
+    dailyLimitMinutes: row.daily_limit_minutes || null,
+    dailyResetHour: row.daily_reset_hour ?? 6,
+    tzOffsetMinutes: row.tz_offset_minutes ?? 420,
     serverTime: now
   };
+}
+
+function getLocalScheduleKey(nowMs, tzOffsetMinutes = 420, resetHour = 6) {
+  const localMs = nowMs + Number(tzOffsetMinutes || 0) * 60_000;
+  const d = new Date(localMs);
+  if (d.getUTCHours() < Number(resetHour || 0)) {
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function applyDailyResets(now = Date.now()) {
+  const scheduled = db.prepare(`
+    SELECT id, daily_limit_minutes, daily_reset_hour, tz_offset_minutes, last_daily_reset_key
+    FROM tvs
+    WHERE daily_limit_minutes IS NOT NULL AND daily_limit_minutes > 0
+  `).all();
+
+  for (const row of scheduled) {
+    const key = getLocalScheduleKey(now, row.tz_offset_minutes, row.daily_reset_hour);
+    if (row.last_daily_reset_key !== key) {
+      const secs = Math.round(row.daily_limit_minutes * 60);
+      db.prepare(`
+        UPDATE tvs
+        SET is_locked = 0,
+            is_paused = 0,
+            remaining_seconds = ?,
+            timer_ends_at = ?,
+            last_daily_reset_key = ?
+        WHERE id = ?
+      `).run(secs, now + secs * 1000, key, row.id);
+      broadcastTvState(row.id);
+    }
+  }
 }
 
 function sendJson(ws, payload) {
@@ -371,6 +411,31 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     const newName = String(req.body?.name || '').trim().slice(0, 50);
     if (!newName) return res.status(400).json({ error: 'Name required' });
     db.prepare('UPDATE tvs SET name = ? WHERE id = ?').run(newName, row.id);
+  } else if (action === 'schedule') {
+    const rawLimit = req.body?.dailyLimitMinutes;
+    if (rawLimit === null || rawLimit === '' || Number(rawLimit) <= 0) {
+      db.prepare(`
+        UPDATE tvs SET daily_limit_minutes = NULL, last_daily_reset_key = NULL WHERE id = ?
+      `).run(row.id);
+    } else {
+      const limitMins = Math.max(1, Math.min(720, Math.round(Number(rawLimit))));
+      const resetHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.resetHour ?? 6))));
+      const tzOffset = Math.max(-720, Math.min(840, Math.round(Number(req.body?.tzOffsetMinutes ?? 420))));
+      const key = getLocalScheduleKey(now, tzOffset, resetHour);
+      const secs = limitMins * 60;
+      db.prepare(`
+        UPDATE tvs
+        SET daily_limit_minutes = ?,
+            daily_reset_hour = ?,
+            tz_offset_minutes = ?,
+            last_daily_reset_key = ?,
+            is_locked = 0,
+            is_paused = 0,
+            remaining_seconds = ?,
+            timer_ends_at = ?
+        WHERE id = ?
+      `).run(limitMins, resetHour, tzOffset, key, secs, now + secs * 1000, row.id);
+    }
   } else {
     return res.status(400).json({ error: `Unknown action: ${action}` });
   }
@@ -856,6 +921,13 @@ setInterval(() => {
     broadcastTvState(row.id);
   }
 }, 1000).unref();
+
+// Daily scheduled reset check every 30s: auto-unlocks & refills daily allowance at resetHour
+setInterval(() => {
+  try {
+    applyDailyResets(Date.now());
+  } catch {}
+}, 30_000).unref();
 
 // WebSocket keepalive ping every 25s
 setInterval(() => {

@@ -491,6 +491,39 @@
     </div>
   </div>
 
+  <!-- Modal: Daily Schedule -->
+  <div id="modal-schedule" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="schedule-modal-title">Daily Screen Time Schedule</h3>
+          <span class="muted" style="font-size:12px;">Auto-locks when time is up, auto-unlocks next day</span>
+        </div>
+        <button type="button" class="btn-close" data-close="modal-schedule">✕</button>
+      </div>
+      <form id="form-schedule" class="stack-form">
+        <label class="field">
+          <span>Daily Allowance (minutes per day)</span>
+          <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" required />
+        </label>
+        <label class="field">
+          <span>Auto-Unlock &amp; Reset Time (Daily)</span>
+          <select id="input-schedule-reset-hour" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
+            <option value="0">00:00 (Midnight)</option>
+            <option value="5">05:00 AM</option>
+            <option value="6" selected>06:00 AM</option>
+            <option value="7">07:00 AM</option>
+            <option value="8">08:00 AM</option>
+            <option value="12">12:00 PM</option>
+            <option value="15">03:00 PM</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Save Daily Schedule</button>
+        <button type="button" id="btn-disable-schedule" class="btn btn-ghost btn-block">Turn Off Daily Schedule</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Support / Contact -->
   <div id="modal-support" class="modal hidden">
     <div class="modal-card">

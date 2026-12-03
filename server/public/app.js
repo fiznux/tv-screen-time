@@ -201,13 +201,15 @@ function renderTvs() {
               <span class="pill">${isPhone ? 'Phone' : 'TV'}</span>
               <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : '○ Offline'}</span>
               <span class="pill">${tv.isAwake ? 'Awake' : 'Asleep'}</span>
+              ${tv.dailyLimitMinutes ? `<span class="pill online">📅 ${tv.dailyLimitMinutes}m/day @ ${String(tv.dailyResetHour ?? 6).padStart(2, '0')}:00</span>` : ''}
               ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
               ${tv.isPaused ? '<span class="pill paused">Paused</span>' : ''}
             </div>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="btn btn-ghost btn-sm" data-action="screenshot" data-tv="${tv.id}" title="Take TV Screenshot">📸</button>
-            <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair TV">🗑️</button>
+            <button class="btn btn-ghost btn-sm" data-action="schedule" data-tv="${tv.id}" title="Daily Schedule">📅</button>
+            <button class="btn btn-ghost btn-sm" data-action="screenshot" data-tv="${tv.id}" title="Take Screenshot">📸</button>
+            <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair Device">🗑️</button>
           </div>
         </div>
 
@@ -450,6 +452,10 @@ el('tv-grid').addEventListener('click', async (e) => {
       await openScreenshotModal(tvId);
       return;
     }
+    if (action === 'schedule') {
+      openScheduleModal(tvId);
+      return;
+    }
     if (action === 'custom') {
       customTimerTvId = tvId;
       el('modal-custom-timer').classList.remove('hidden');
@@ -559,6 +565,55 @@ async function openScreenshotModal(tvId) {
   el('modal-screenshot').classList.remove('hidden');
   await requestFreshScreenshot(tvId);
 }
+
+let activeScheduleTvId = null;
+
+function openScheduleModal(tvId) {
+  activeScheduleTvId = tvId;
+  const tv = tvs.find((t) => t.id === tvId);
+  el('schedule-modal-title').textContent = `Daily Schedule — ${tv?.name || 'Device'}`;
+  el('input-schedule-minutes').value = tv?.dailyLimitMinutes || 60;
+  el('input-schedule-reset-hour').value = String(tv?.dailyResetHour ?? 6);
+  el('modal-schedule').classList.remove('hidden');
+}
+
+el('form-schedule')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeScheduleTvId) return;
+  try {
+    const dailyLimitMinutes = Number(el('input-schedule-minutes').value || 60);
+    const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
+    const tzOffsetMinutes = -new Date().getTimezoneOffset();
+    const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'schedule', dailyLimitMinutes, resetHour, tzOffsetMinutes })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    el('modal-schedule').classList.add('hidden');
+    renderTvs();
+    toast(`Daily schedule saved (${dailyLimitMinutes}m/day)!`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('btn-disable-schedule')?.addEventListener('click', async () => {
+  if (!activeScheduleTvId) return;
+  try {
+    const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'schedule', dailyLimitMinutes: null })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    el('modal-schedule').classList.add('hidden');
+    renderTvs();
+    toast('Daily schedule turned off');
+  } catch (err) {
+    toast(err.message);
+  }
+});
 
 let pendingPlanSelection = null;
 

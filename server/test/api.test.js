@@ -209,4 +209,24 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
 
   const hhAfter = await api('/api/households/keluarga-harmoni', { token: momToken });
   assert.equal(hhAfter.data.household.plan, 'pro');
+
+  // 15. Daily scheduled allowance & auto-reset
+  const schedRes = await api(`/api/tvs/${tvId}/control`, {
+    method: 'POST',
+    token: dadToken,
+    body: { action: 'schedule', dailyLimitMinutes: 60, resetHour: 6, tzOffsetMinutes: 420 }
+  });
+  assert.equal(schedRes.status, 200);
+  assert.equal(schedRes.data.tv.dailyLimitMinutes, 60);
+  assert.equal(schedRes.data.tv.dailyResetHour, 6);
+  assert.equal(schedRes.data.tv.isLocked, false);
+  assert.ok(schedRes.data.tv.remainingSeconds >= 3595);
+
+  const schedOffRes = await api(`/api/tvs/${tvId}/control`, {
+    method: 'POST',
+    token: dadToken,
+    body: { action: 'schedule', dailyLimitMinutes: null }
+  });
+  assert.equal(schedOffRes.status, 200);
+  assert.equal(schedOffRes.data.tv.dailyLimitMinutes, null);
 });

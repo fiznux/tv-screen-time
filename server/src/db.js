@@ -83,6 +83,10 @@ db.exec(`
     enforcement_mode TEXT DEFAULT 'overlay',
     last_screenshot_data TEXT,
     last_screenshot_at INTEGER,
+    daily_limit_minutes INTEGER,
+    daily_reset_hour INTEGER NOT NULL DEFAULT 6,
+    tz_offset_minutes INTEGER NOT NULL DEFAULT 420,
+    last_daily_reset_key TEXT,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
   );
@@ -134,6 +138,10 @@ try { db.exec("ALTER TABLE tvs ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
 try { db.exec("ALTER TABLE households ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch {}
 try { db.exec("ALTER TABLE households ADD COLUMN plan_expires_at INTEGER"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN daily_limit_minutes INTEGER"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');
