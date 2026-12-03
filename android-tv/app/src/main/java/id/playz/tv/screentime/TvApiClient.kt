@@ -32,10 +32,11 @@ class TvApiClient {
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    fun requestPairCode(): PairCodeResponse {
+    fun requestPairCode(deviceType: String = "tv"): PairCodeResponse {
+        val payload = JSONObject().put("deviceType", deviceType).toString()
         val req = Request.Builder()
             .url("${BuildConfig.SERVER_BASE_URL}/api/tv/pair/request")
-            .post("{}".toRequestBody(jsonMedia))
+            .post(payload.toRequestBody(jsonMedia))
             .build()
         http.newCall(req).execute().use { res ->
             val body = res.body?.string() ?: "{}"

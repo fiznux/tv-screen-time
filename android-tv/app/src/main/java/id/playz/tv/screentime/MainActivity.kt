@@ -1,9 +1,11 @@
 package id.playz.tv.screentime
 
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.projection.MediaProjectionManager
@@ -190,11 +192,17 @@ class MainActivity : AppCompatActivity() {
         return String.format("%02d:%02d", m, s)
     }
 
+    private fun detectDeviceType(): String {
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
+        return if (uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) "tv" else "phone"
+    }
+
     private fun requestNewPairCode() {
         pollingPair = false
+        val deviceType = detectDeviceType()
         executor.execute {
             try {
-                val res = api.requestPairCode()
+                val res = api.requestPairCode(deviceType)
                 activeCode = res.code
                 val qr = generateQrBitmap(res.pairUrl, 400)
                 handler.post {

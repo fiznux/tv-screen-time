@@ -52,6 +52,7 @@ function computeLiveTvState(row, now = Date.now()) {
     id: row.id,
     householdId: row.household_id,
     name: row.name,
+    deviceType: row.device_type || 'tv',
     isOnline: Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0,
     isAwake: Boolean(row.is_awake),
     isLocked,
@@ -294,12 +295,16 @@ app.post('/api/tvs/pair', requireAuth, (req, res) => {
   const tvId = generateId('tv_');
   const deviceToken = generateDeviceToken();
   const now = Date.now();
+  const requestedType = req.body?.deviceType;
+  const deviceType = requestedType === 'phone' || requestedType === 'tv'
+    ? requestedType
+    : (pairing.device_type || 'tv');
 
   runInTransaction(() => {
     db.prepare(`
-      INSERT INTO tvs (id, household_id, name, device_token, is_online, is_awake, is_locked, is_paused, remaining_seconds, created_at)
-      VALUES (?, ?, ?, ?, 0, 1, 0, 0, 0, ?)
-    `).run(tvId, household.id, tvName, deviceToken, now);
+      INSERT INTO tvs (id, household_id, name, device_type, device_token, is_online, is_awake, is_locked, is_paused, remaining_seconds, created_at)
+      VALUES (?, ?, ?, ?, ?, 0, 1, 0, 0, 0, ?)
+    `).run(tvId, household.id, tvName, deviceType, deviceToken, now);
 
     db.prepare(`
       UPDATE pairing_codes
@@ -436,17 +441,19 @@ function getTvByDeviceToken(req) {
   return db.prepare('SELECT * FROM tvs WHERE device_token = ?').get(String(token));
 }
 
-app.post('/api/tv/pair/request', (_req, res) => {
+app.post('/api/tv/pair/request', (req, res) => {
   const code = generateSixDigitCode();
   const now = Date.now();
   const expiresAt = now + 10 * 60 * 1000; // 10 minutes
+  const deviceType = req.body?.deviceType === 'phone' ? 'phone' : 'tv';
   db.prepare(`
-    INSERT OR REPLACE INTO pairing_codes (code, device_token, tv_id, household_id, tv_name, paired_at, expires_at)
-    VALUES (?, NULL, NULL, NULL, NULL, NULL, ?)
-  `).run(code, expiresAt);
+    INSERT OR REPLACE INTO pairing_codes (code, device_type, device_token, tv_id, household_id, tv_name, paired_at, expires_at)
+    VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?)
+  `).run(code, deviceType, expiresAt);
 
   res.json({
     code,
+    deviceType,
     displayCode: `${code.slice(0, 3)}-${code.slice(3)}`,
     pairUrl: `${PUBLIC_BASE_URL}/?pair=${code}`,
     expiresInSeconds: 600

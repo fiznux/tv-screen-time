@@ -68,6 +68,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     household_id TEXT NOT NULL,
     name TEXT NOT NULL,
+    device_type TEXT NOT NULL DEFAULT 'tv',
     device_token TEXT NOT NULL UNIQUE,
     is_online INTEGER NOT NULL DEFAULT 0,
     is_awake INTEGER NOT NULL DEFAULT 1,
@@ -86,6 +87,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS pairing_codes (
     code TEXT PRIMARY KEY,
+    device_type TEXT NOT NULL DEFAULT 'tv',
     device_token TEXT,
     tv_id TEXT,
     household_id TEXT,
@@ -113,6 +115,8 @@ db.exec(`
 // Safe additive migrations for existing SQLite databases
 try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_data TEXT'); } catch {}
 try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_at INTEGER'); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
+try { db.exec("ALTER TABLE pairing_codes ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');

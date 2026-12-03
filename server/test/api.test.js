@@ -172,4 +172,24 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   const fetchedShot = await api(`/api/tvs/${tvId}/screenshot`, { token: momToken });
   assert.equal(fetchedShot.status, 200);
   assert.equal(fetchedShot.data.imageDataUrl, sampleImg);
+
+  // 13. Pair an Android Smartphone (deviceType = 'phone')
+  const phoneReq = await api('/api/tv/pair/request', {
+    method: 'POST',
+    body: { deviceType: 'phone' }
+  });
+  assert.equal(phoneReq.status, 200);
+  assert.equal(phoneReq.data.deviceType, 'phone');
+
+  const pairPhoneRes = await api('/api/tvs/pair', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      code: phoneReq.data.code,
+      name: "Kid's Android Phone",
+      householdSlug: 'keluarga-harmoni'
+    }
+  });
+  assert.equal(pairPhoneRes.status, 201);
+  assert.equal(pairPhoneRes.data.tv.deviceType, 'phone');
 });

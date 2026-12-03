@@ -171,7 +171,7 @@ function getLiveRemaining(tv) {
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
-  el('dash-hh-meta').textContent = `${tvs.length} TV${tvs.length === 1 ? '' : 's'} paired • Live sync`;
+  el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'} paired • Live sync`;
 
   if (tvs.length === 0) {
     grid.innerHTML = '';
@@ -181,6 +181,7 @@ function renderTvs() {
 
   empty.classList.add('hidden');
   grid.innerHTML = tvs.map((tv) => {
+    const isPhone = tv.deviceType === 'phone';
     const rem = getLiveRemaining(tv);
     const statusLabel = tv.isLocked
       ? 'LOCKED'
@@ -194,8 +195,9 @@ function renderTvs() {
       <article class="tv-card ${tv.isLocked ? 'is-locked' : ''}" data-tv-id="${tv.id}">
         <div class="tv-card-top">
           <div>
-            <h3 class="tv-name">${escapeHtml(tv.name)}</h3>
+            <h3 class="tv-name">${isPhone ? '📱' : '📺'} ${escapeHtml(tv.name)}</h3>
             <div class="tv-pills">
+              <span class="pill">${isPhone ? 'Phone' : 'TV'}</span>
               <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : '○ Offline'}</span>
               <span class="pill">${tv.isAwake ? 'Awake' : 'Asleep'}</span>
               ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
@@ -395,9 +397,10 @@ el('form-add-tv').addEventListener('submit', async (e) => {
   try {
     const code = el('input-pair-code').value;
     const name = el('input-tv-name').value.trim();
+    const deviceType = el('input-device-type')?.value || 'tv';
     await api('/api/tvs/pair', {
       method: 'POST',
-      body: JSON.stringify({ code, name, householdSlug: activeHousehold.slug })
+      body: JSON.stringify({ code, name, deviceType, householdSlug: activeHousehold.slug })
     });
     el('modal-add-tv').classList.add('hidden');
     el('input-pair-code').value = '';

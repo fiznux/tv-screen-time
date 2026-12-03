@@ -46,10 +46,10 @@
       <section class="wa-hero">
         <div class="wa-hero-copy">
           <div class="wa-badge">100% Browser-Based for Parents</div>
-          <h1>Manage family TV time from any phone.</h1>
+          <h1>Manage family TV &amp; Android phone time from any browser.</h1>
           <p class="wa-hero-sub">
-            Start a timer, add 5 bonus minutes, pause, or lock every Android TV in your house with one tap.
-            No phone app to install — just open <strong>tv.playz.id</strong>.
+            Start a timer, add 5 bonus minutes, pause, view a live screenshot, or lock every Android TV and kid's Android phone in one tap.
+            No parent app to install — just open <strong>tv.playz.id</strong>.
           </p>
           <div class="wa-hero-ctas">
             <button type="button" class="btn btn-wa-green btn-lg" data-google-signin>
@@ -283,35 +283,42 @@
           <p class="muted" id="dash-hh-meta">0 TVs paired • Live sync</p>
         </div>
         <div class="dash-actions">
-          <button id="btn-open-add-tv" class="btn btn-primary">+ Add TV</button>
+          <button id="btn-open-add-tv" class="btn btn-primary">+ Add Device</button>
         </div>
       </div>
 
       <div id="tv-grid" class="tv-grid"></div>
       <div id="tv-empty" class="empty-state hidden">
         <div class="empty-icon">📺</div>
-        <h3>No TVs Paired Yet</h3>
-        <p class="muted">Open <strong>Screen Time Control</strong> on your Android TV to get a 6-digit pairing code, then tap <strong>+ Add TV</strong>.</p>
-        <button id="btn-empty-add-tv" class="btn btn-primary">+ Add Your First TV</button>
+        <h3>No Devices Paired Yet</h3>
+        <p class="muted">Open <strong>Screen Time Control</strong> on your Android TV or kid's Android phone to get a 6-digit pairing code, then tap <strong>+ Add Device</strong>.</p>
+        <button id="btn-empty-add-tv" class="btn btn-primary">+ Add Your First Device</button>
       </div>
     </main>
   </div>
 
-  <!-- Modal: Add TV -->
+  <!-- Modal: Add Device (TV or Android Phone) -->
   <div id="modal-add-tv" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Pair a New TV</h3>
+        <h3>Pair a New Device</h3>
         <button type="button" class="btn-close" data-close="modal-add-tv">✕</button>
       </div>
       <form id="form-add-tv" class="stack-form">
         <label class="field">
-          <span>6-Digit Pairing Code (shown on TV)</span>
+          <span>Device Type</span>
+          <select id="input-device-type" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
+            <option value="tv">📺 Android TV</option>
+            <option value="phone">📱 Android Phone / Tablet</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>6-Digit Pairing Code (shown on device)</span>
           <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input" />
         </label>
         <label class="field">
-          <span>TV Name</span>
-          <input id="input-tv-name" type="text" placeholder="e.g. Living Room, Kids Room" required maxlength="50" />
+          <span>Device Name</span>
+          <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
         </label>
         <button type="submit" class="btn btn-primary btn-block">Pair TV</button>
       </form>
