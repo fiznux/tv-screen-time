@@ -922,6 +922,38 @@ textarea:focus {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
 }
 
+.inline-feedback {
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.inline-feedback.is-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+}
+
+.inline-feedback.is-success {
+  background: #eafdf0;
+  color: var(--primary);
+  border: 1px solid rgba(0, 128, 105, 0.25);
+}
+
+.input-error {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+  animation: gentleShake 0.28s ease;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
 .slug-preview {
   display: flex;
   align-items: center;

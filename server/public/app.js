@@ -791,7 +791,17 @@ function formatPairCode(raw) {
   return digits.length > 3 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
 }
 
+function resetPairFeedback() {
+  const fb = el('pair-feedback');
+  if (fb) {
+    fb.textContent = '';
+    fb.className = 'inline-feedback hidden';
+  }
+  el('input-pair-code')?.classList.remove('input-error');
+}
+
 el('input-pair-code')?.addEventListener('input', (e) => {
+  resetPairFeedback();
   const input = e.target;
   const formatted = formatPairCode(input.value);
   if (input.value !== formatted) {
@@ -910,21 +920,44 @@ el('btn-stop-qr')?.addEventListener('click', stopQrScanner);
 
 el('form-add-tv').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const fb = el('pair-feedback');
+  const btn = el('btn-pair-submit');
+  const orig = btn?.textContent || 'Pair Device';
+  resetPairFeedback();
   try {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Pairing…';
+    }
     const code = el('input-pair-code').value;
     const name = el('input-tv-name').value.trim();
-    await api('/api/tvs/pair', {
+    const res = await api('/api/tvs/pair', {
       method: 'POST',
       body: JSON.stringify({ code, name, householdSlug: activeHousehold.slug })
     });
-    trackEvent('device_paired', { device_type: selectedDeviceType || 'tv' });
+    trackEvent('device_paired', { device_type: res?.tv?.deviceType || 'tv' });
+    if (fb) {
+      fb.textContent = `✓ ${name} paired!`;
+      fb.className = 'inline-feedback is-success';
+    }
+    await new Promise((r) => setTimeout(r, 450));
     el('modal-add-tv').classList.add('hidden');
+    resetPairFeedback();
     el('input-pair-code').value = '';
     el('input-tv-name').value = '';
     await openHousehold(activeHousehold.slug);
     toast(`${name} paired!`);
   } catch (err) {
-    toast(err.message);
+    if (fb) {
+      fb.textContent = err.message || 'Failed to pair device';
+      fb.className = 'inline-feedback is-error';
+    }
+    el('input-pair-code')?.classList.add('input-error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
   }
 });
 
