@@ -569,6 +569,55 @@ el('form-create-household').addEventListener('submit', async (e) => {
   }
 });
 
+document.querySelectorAll('.setup-tab[data-onboarding-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.onboardingTab;
+    document.querySelectorAll('.setup-tab[data-onboarding-tab]').forEach((t) => {
+      t.classList.toggle('active', t.dataset.onboardingTab === target);
+    });
+    el('form-create-household')?.classList.toggle('hidden', target !== 'create');
+    el('panel-join-household')?.classList.toggle('hidden', target !== 'join');
+  });
+});
+
+el('form-join-pin')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const slug = el('input-join-slug').value.trim();
+    const pin = el('input-join-pin').value.replace(/\D/g, '').slice(0, 4);
+    const res = await api('/api/households/join-by-pin', {
+      method: 'POST',
+      body: JSON.stringify({ slug, pin })
+    });
+    trackEvent('household_joined', { method: 'pin' });
+    el('input-join-pin').value = '';
+    await loadBootstrap();
+    toast(`Joined ${res.name}!`);
+  } catch (err) {
+    toast(err.message || 'Failed to join household');
+  }
+});
+
+el('form-join-invite')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const raw = el('input-join-invite').value.trim();
+    const match = raw.match(/inv_[A-Za-z0-9_-]+/);
+    const token = match ? match[0] : raw.replace(/^.*\/invite\//, '').split(/[?#]/)[0].trim();
+    if (!token) {
+      toast('Enter a valid invite link or token');
+      return;
+    }
+    const res = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+    trackEvent('household_joined', { method: 'invite_link' });
+    el('input-join-invite').value = '';
+    await loadBootstrap();
+    toast(`Joined ${res.name}!`);
+  } catch (err) {
+    toast(err.message || 'Invalid or expired invite');
+  }
+});
+
 el('btn-open-add-tv').addEventListener('click', () => {
   trackEvent('pair_modal_opened', { source: 'header' });
   el('modal-add-tv').classList.remove('hidden');

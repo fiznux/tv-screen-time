@@ -549,12 +549,17 @@
       </button>
     </section>
 
-    <!-- View 3: Onboarding (Create First Household) -->
+    <!-- View 3: Onboarding (Create or Join Household) -->
     <section id="view-create-household" class="center-card hidden">
       <div class="hero-icon">🏡</div>
-      <h2>Create Your Household</h2>
-      <p id="create-hh-signed-in" class="muted" style="margin-bottom:6px; font-weight:600; color:var(--primary);"></p>
-      <p class="muted">Create a shared workspace for your family, or ask your partner to add your exact email above and tap Check Invites.</p>
+      <h2>Set Up Your Household</h2>
+      <p id="create-hh-signed-in" class="muted" style="margin-bottom:10px; font-weight:600; color:var(--primary);"></p>
+
+      <div class="setup-tabs" role="tablist" style="margin-bottom:14px;">
+        <button type="button" class="setup-tab active" data-onboarding-tab="create">Create New</button>
+        <button type="button" class="setup-tab" data-onboarding-tab="join">Join Existing</button>
+      </div>
+
       <form id="form-create-household" class="stack-form">
         <label class="field">
           <span>Household Name</span>
@@ -568,8 +573,36 @@
           </div>
         </label>
         <button type="submit" class="btn btn-primary btn-block">Create Household</button>
-        <button type="button" id="btn-recheck-invites" class="btn btn-ghost btn-block">↻ Check Pending Invites</button>
       </form>
+
+      <div id="panel-join-household" class="hidden" style="text-align:left;">
+        <form id="form-join-pin" class="stack-form">
+          <label class="field">
+            <span>Household Workspace Slug</span>
+            <div class="slug-preview">
+              <span>tv.playz.id/</span>
+              <input id="input-join-slug" type="text" placeholder="e.g. smith-family" required maxlength="48" />
+            </div>
+          </label>
+          <label class="field">
+            <span>4-Digit Safety PIN (ask household owner)</span>
+            <input id="input-join-pin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••" required class="pin-input" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Join with Slug &amp; PIN</button>
+        </form>
+
+        <div class="or-divider" style="margin:14px 0;"><span>Or</span></div>
+
+        <form id="form-join-invite" class="stack-form" style="margin-top:0;">
+          <label class="field">
+            <span>Paste Invite Link or Code</span>
+            <input id="input-join-invite" type="text" placeholder="https://tv.playz.id/invite/inv_..." required />
+          </label>
+          <button type="submit" class="btn btn-ghost btn-block">Join via Invite Link</button>
+        </form>
+
+        <button type="button" id="btn-recheck-invites" class="btn btn-ghost btn-block" style="margin-top:10px;">↻ Check Email Invites</button>
+      </div>
     </section>
 
     <!-- View 4: Multi-TV Dashboard -->
@@ -1103,6 +1136,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203ah"></script>
+  <script type="module" src="/app.js?v=20261203ai"></script>
 </body>
 </html>

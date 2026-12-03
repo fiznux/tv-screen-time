@@ -486,6 +486,36 @@ app.post('/api/households/:slug/leave', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Join existing household by workspace slug + 4-digit Safety PIN ──
+app.post('/api/households/join-by-pin', requireAuth, (req, res) => {
+  if (!checkRateLimit(`join_pin:${req.user.uid}:${getClientIp(req)}`, 5, 5 * 60_000)) {
+    return res.status(429).json({ error: 'Too many join attempts. Please wait 5 minutes.' });
+  }
+  const rawSlug = String(req.body?.slug || '').trim().replace(/^https?:\/\/[^/]+\//i, '').replace(/^\/+|\/+$/g, '');
+  const slug = slugify(rawSlug);
+  const pin = String(req.body?.pin || '').replace(/\D/g, '');
+  if (!slug || pin.length !== 4) {
+    return res.status(400).json({ error: 'Enter a valid household slug and 4-digit PIN.' });
+  }
+
+  const hh = db.prepare('SELECT id, slug, name, parent_pin FROM households WHERE slug = ?').get(slug);
+  if (!hh || !hh.parent_pin || hh.parent_pin.length !== 4) {
+    return res.status(403).json({ error: 'Invalid household slug or PIN.' });
+  }
+  const pinMatch = crypto.timingSafeEqual(Buffer.from(pin, 'utf8'), Buffer.from(hh.parent_pin, 'utf8'));
+  if (!pinMatch) {
+    return res.status(403).json({ error: 'Invalid household slug or PIN.' });
+  }
+
+  db.prepare(`
+    INSERT INTO household_members (household_id, uid, email, role, joined_at)
+    VALUES (?, ?, ?, 'member', ?)
+    ON CONFLICT(household_id, uid) DO NOTHING
+  `).run(hh.id, req.user.uid, req.user.email, Date.now());
+
+  res.json({ ok: true, slug: hh.slug, name: hh.name });
+});
+
 // ── Update 4-digit Emergency Offline Unlock PIN ──
 app.post('/api/households/:slug/pin', requireAuth, (req, res) => {
   const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);

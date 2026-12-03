@@ -309,6 +309,25 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   const momMeAfterLeave = await api('/api/me', { token: momToken });
   assert.equal(momMeAfterLeave.data.households.length, 0);
 
+  // Join existing household by slug + 4-digit Safety PIN
+  const badJoinPinRes = await api('/api/households/keluarga-harmoni/join-by-pin'.replace('/keluarga-harmoni', ''), {
+    method: 'POST',
+    token: momToken,
+    body: { slug: 'keluarga-harmoni', pin: '0000' }
+  });
+  assert.equal(badJoinPinRes.status, 403);
+
+  const joinPinRes = await api('/api/households/join-by-pin', {
+    method: 'POST',
+    token: momToken,
+    body: { slug: 'keluarga-harmoni', pin: '5678' }
+  });
+  assert.equal(joinPinRes.status, 200);
+  assert.equal(joinPinRes.data.slug, 'keluarga-harmoni');
+
+  // Mom leaves again before Dad deletes his solo household
+  await api('/api/households/keluarga-harmoni/leave', { method: 'POST', token: momToken });
+
   // 18. Self-service account & data deletion
   const deleteMeRes = await api('/api/me', {
     method: 'DELETE',
