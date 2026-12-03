@@ -1062,7 +1062,20 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
   });
 });
 
-// ── Static Web App & SPA Fallback ──
+// ── Static Web App & Separated Landing / App Routes ──
+app.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  if (req.query.pair) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return res.sendFile(path.join(PUBLIC_DIR, 'app.html'));
+  }
+  res.sendFile(path.join(PUBLIC_DIR, 'landing.html'));
+});
+app.get('/app', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(PUBLIC_DIR, 'app.html'));
+});
 app.get('/android-tv-parental-control', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.sendFile(path.join(PUBLIC_DIR, 'android-tv-parental-control.html'));
@@ -1093,7 +1106,8 @@ app.get('*', (req, res, next) => {
     return next();
   }
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(PUBLIC_DIR, 'app.html'));
 });
 
 // ══════════════════════════════════════════════════════════════

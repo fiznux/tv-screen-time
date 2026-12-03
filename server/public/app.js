@@ -83,12 +83,10 @@ let activeScreenshotTvId = null;
 const el = (id) => document.getElementById(id);
 
 function showView(viewId) {
-  ['view-landing', 'view-loading', 'view-signin', 'view-create-household', 'view-dashboard'].forEach((id) => {
-    el(id).classList.toggle('hidden', id !== viewId);
+  ['view-loading', 'view-signin', 'view-create-household', 'view-dashboard'].forEach((id) => {
+    el(id)?.classList.toggle('hidden', id !== viewId);
   });
-  const isLanding = viewId === 'view-landing';
-  document.body.classList.toggle('is-landing', isLanding);
-  el('landing-nav')?.classList.toggle('hidden', !isLanding);
+  document.body.classList.remove('is-landing');
   if (viewId !== 'view-loading') trackScreen(viewId);
 }
 
@@ -519,11 +517,12 @@ el('btn-account-menu')?.addEventListener('click', () => {
   trackEvent('account_menu_opened');
   el('modal-account').classList.remove('hidden');
 });
-el('btn-signout').addEventListener('click', () => {
+el('btn-signout').addEventListener('click', async () => {
   el('modal-account')?.classList.add('hidden');
   trackEvent('logout');
   setAnalyticsUser(null);
-  signOut(auth);
+  await signOut(auth);
+  window.location.href = '/';
 });
 
 el('btn-delete-account')?.addEventListener('click', () => {
@@ -556,6 +555,7 @@ el('form-delete-account')?.addEventListener('submit', async (e) => {
     setAnalyticsUser(null);
     await signOut(auth);
     toast('Account and personal data deleted.');
+    window.location.href = '/';
   } catch (err) {
     setFeedback('delete-account-feedback', err.message || 'Failed to delete account', 'error');
   } finally {
@@ -1531,17 +1531,17 @@ getRedirectResult(auth).catch(() => {});
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  const queryPlan = new URLSearchParams(window.location.search).get('plan');
+  if (queryPlan && !pendingPlanSelection) {
+    pendingPlanSelection = queryPlan;
+  }
+
   if (!user) {
     idToken = null;
     if (ws) ws.close();
     el('user-area').classList.add('hidden');
-    const route = parseRoute();
     await handleInviteIfPresent();
-    if (route.inviteToken || route.pairCode) {
-      showView('view-signin');
-    } else {
-      showView('view-landing');
-    }
+    showView('view-signin');
     return;
   }
 

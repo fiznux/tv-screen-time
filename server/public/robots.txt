@@ -3,6 +3,7 @@ Allow: /
 Allow: /icon.svg
 Allow: /og-image.svg
 Allow: /manifest.webmanifest
+Disallow: /app
 Disallow: /api/
 Disallow: /ws/
 Disallow: /invite/
