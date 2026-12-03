@@ -121,7 +121,8 @@ class TvApiClient {
 
     fun connectWebSocket(deviceToken: String, listener: WebSocketListener): WebSocket {
         val req = Request.Builder()
-            .url("${BuildConfig.WS_BASE_URL}/ws/tv?token=$deviceToken")
+            .url("${BuildConfig.WS_BASE_URL}/ws/tv")
+            .addHeader("x-device-token", deviceToken)
             .build()
         return http.newWebSocket(req, listener)
     }

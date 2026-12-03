@@ -409,8 +409,9 @@ async function connectHouseholdWs(slug) {
   }
   if (!currentUser) return;
   idToken = await currentUser.getIdToken();
+  const { ticket } = await api('/api/ws-ticket', { method: 'POST' });
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${window.location.host}/ws/client?token=${encodeURIComponent(idToken)}&household=${encodeURIComponent(slug)}`);
+  ws = new WebSocket(`${proto}//${window.location.host}/ws/client?ticket=${encodeURIComponent(ticket)}&household=${encodeURIComponent(slug)}`);
 
   ws.onmessage = (ev) => {
     try {

@@ -2,6 +2,8 @@ package id.playz.tv.screentime
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 
 data class TvLockState(
     val isLocked: Boolean = false,
@@ -13,8 +15,42 @@ data class TvLockState(
 )
 
 class StateStore(context: Context) {
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("tv_screentime_prefs", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = createPrefs(context.applicationContext)
+
+    private fun createPrefs(ctx: Context): SharedPreferences {
+        val legacy = ctx.getSharedPreferences("tv_screentime_prefs", Context.MODE_PRIVATE)
+        return try {
+            val masterKey = MasterKey.Builder(ctx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            val encrypted = EncryptedSharedPreferences.create(
+                ctx,
+                "tv_screentime_secure_prefs",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            // One-time migration from legacy plaintext SharedPreferences
+            if (!encrypted.contains("migrated_v1") && legacy.all.isNotEmpty()) {
+                val ed = encrypted.edit()
+                legacy.getString("device_token", null)?.let { ed.putString("device_token", it) }
+                legacy.getString("tv_id", null)?.let { ed.putString("tv_id", it) }
+                legacy.getString("parent_pin", null)?.let { ed.putString("parent_pin", it) }
+                legacy.getString("tv_name", null)?.let { ed.putString("tv_name", it) }
+                ed.putBoolean("is_locked", legacy.getBoolean("is_locked", false))
+                ed.putBoolean("is_paused", legacy.getBoolean("is_paused", false))
+                ed.putInt("remaining_seconds", legacy.getInt("remaining_seconds", 0))
+                ed.putLong("timer_ends_at", legacy.getLong("timer_ends_at", 0L))
+                ed.putBoolean("migrated_v1", true).apply()
+                legacy.edit().clear().apply()
+            } else if (!encrypted.contains("migrated_v1")) {
+                encrypted.edit().putBoolean("migrated_v1", true).apply()
+            }
+            encrypted
+        } catch (_: Exception) {
+            legacy
+        }
+    }
 
     var deviceToken: String?
         get() = prefs.getString("device_token", null)

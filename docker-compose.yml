@@ -22,6 +22,7 @@ services:
       - RESEND_KEY=${RESEND_KEY:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-${RESEND_KEY:-}}
       - RESEND_FROM=${RESEND_FROM:-}
+      - ENABLE_DEMO_BILLING=${ENABLE_DEMO_BILLING:-false}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

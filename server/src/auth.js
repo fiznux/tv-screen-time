@@ -64,8 +64,8 @@ export async function verifyFirebaseToken(idToken) {
     throw new Error('Missing Firebase ID token');
   }
 
-  // Optional local dev/test bypass only when explicitly enabled
-  if (process.env.ALLOW_DEV_AUTH === 'true' && idToken.startsWith('dev:')) {
+  // Optional local dev/test bypass only when explicitly enabled outside production
+  if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_AUTH === 'true' && idToken.startsWith('dev:')) {
     const [, uid = 'dev-user', email = 'dev@example.com', name = 'Dev User'] = idToken.split(':');
     return { uid, email: email.toLowerCase(), name, picture: '', emailVerified: true };
   }
@@ -79,8 +79,9 @@ export async function verifyFirebaseToken(idToken) {
     });
     payload = verified.payload;
   } catch (err) {
-    // Fallback to Google X.509 cert verification if jose remote JWKS fails
-    if (err?.code === 'ERR_JWT_EXPIRED') throw err;
+    // Only fall back to X.509 cert fetch on network/JWKS availability errors, not invalid/expired JWTs
+    const code = String(err?.code || '');
+    if (code.startsWith('ERR_JWT_') || code.startsWith('ERR_JWS_')) throw err;
     payload = await verifyWithX509Fallback(idToken);
   }
 

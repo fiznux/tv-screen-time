@@ -213,7 +213,19 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(pairPhoneRes.status, 201);
   assert.equal(pairPhoneRes.data.tv.deviceType, 'phone');
 
-  // 14. Dummy payment gateway checkout upgrades household plan (one-time lifetime)
+  // 14. Dummy payment gateway checkout is disabled by default unless ENABLE_DEMO_BILLING=true
+  const checkoutDisabledRes = await api('/api/billing/checkout', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      householdSlug: 'keluarga-harmoni',
+      planKey: 'lifetime',
+      paymentMethod: 'qris'
+    }
+  });
+  assert.equal(checkoutDisabledRes.status, 503);
+
+  process.env.ENABLE_DEMO_BILLING = 'true';
   const checkoutRes = await api('/api/billing/checkout', {
     method: 'POST',
     token: dadToken,
@@ -223,6 +235,7 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
       paymentMethod: 'qris'
     }
   });
+  delete process.env.ENABLE_DEMO_BILLING;
   assert.equal(checkoutRes.status, 201);
   assert.equal(checkoutRes.data.demo, true);
   assert.equal(checkoutRes.data.plan, 'lifetime');
@@ -260,6 +273,17 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
     body: { pin: '1234' }
   });
   assert.equal(weakPinRes.status, 400);
+
+  const nonOwnerPinRes = await api('/api/households/keluarga-harmoni/pin', {
+    method: 'POST',
+    token: momToken,
+    body: { pin: '5678' }
+  });
+  assert.equal(nonOwnerPinRes.status, 403);
+
+  const wsTicketRes = await api('/api/ws-ticket', { method: 'POST', token: dadToken });
+  assert.equal(wsTicketRes.status, 200);
+  assert.ok(wsTicketRes.data.ticket && wsTicketRes.data.ticket.length >= 32);
 
   const pinRes = await api('/api/households/keluarga-harmoni/pin', {
     method: 'POST',

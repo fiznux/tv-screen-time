@@ -497,6 +497,9 @@ app.post('/api/households/join-by-pin', requireAuth, (req, res) => {
   if (!slug || pin.length !== 4) {
     return res.status(400).json({ error: 'Enter a valid household slug and 4-digit PIN.' });
   }
+  if (!checkRateLimit(`join_pin_slug:${slug}`, 10, 60 * 60_000)) {
+    return res.status(429).json({ error: 'Too many failed PIN attempts for this household. Try again later.' });
+  }
 
   const hh = db.prepare('SELECT id, slug, name, parent_pin FROM households WHERE slug = ?').get(slug);
   if (!hh || !hh.parent_pin || hh.parent_pin.length !== 4) {
@@ -516,11 +519,11 @@ app.post('/api/households/join-by-pin', requireAuth, (req, res) => {
   res.json({ ok: true, slug: hh.slug, name: hh.name });
 });
 
-// ── Update 4-digit Emergency Offline Unlock PIN ──
+// ── Update 4-digit Emergency Offline Unlock PIN (owner only) ──
 app.post('/api/households/:slug/pin', requireAuth, (req, res) => {
   const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
-  if (!household) {
-    return res.status(404).json({ error: 'Household not found' });
+  if (!household || household.role !== 'owner') {
+    return res.status(403).json({ error: 'Only the household owner can update the Safety PIN' });
   }
   const pin = String(req.body?.pin || '').replace(/\D/g, '');
   if (pin.length !== 4) {
@@ -913,7 +916,6 @@ app.post('/api/tv/ack', (req, res) => {
 // ✉️ Contact / Support Form (forwards to hafid.setiawan@gmail.com)
 // ══════════════════════════════════════════════════════════════
 const CONTACT_FORWARD_EMAIL = process.env.CONTACT_FORWARD_EMAIL || 'hafid.setiawan@gmail.com';
-const contactRateLimit = new Map();
 
 async function forwardContactEmail({ email, message, id, topic = 'support' }) {
   const prefix = topic === 'data_deletion' ? '[tv.playz.id Data Deletion]' : '[tv.playz.id Support]';
@@ -980,13 +982,11 @@ app.post('/api/contact', async (req, res) => {
     return res.status(400).json({ error: 'Please enter a message (at least 5 characters).' });
   }
 
-  const now = Date.now();
-  const prev = contactRateLimit.get(ip) || 0;
-  if (ip && now - prev < 15_000) {
+  if (ip && !checkRateLimit(`contact:${ip}`, 1, 15_000)) {
     return res.status(429).json({ error: 'Please wait a few seconds before sending another message.' });
   }
-  if (ip) contactRateLimit.set(ip, now);
 
+  const now = Date.now();
   const id = generateId('msg_');
   let forwarded = 0;
 
@@ -1018,6 +1018,9 @@ const PLAN_CATALOG = {
 };
 
 app.post('/api/billing/checkout', requireAuth, (req, res) => {
+  if (process.env.ENABLE_DEMO_BILLING !== 'true') {
+    return res.status(503).json({ error: 'Live payment gateway is not enabled yet.' });
+  }
   const householdSlug = String(req.body?.householdSlug || '').trim();
   const planKey = String(req.body?.planKey || '').trim();
   const paymentMethod = String(req.body?.paymentMethod || 'qris').trim().slice(0, 40);
@@ -1028,8 +1031,8 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
   }
 
   const household = getUserHouseholdBySlug(householdSlug, req.user.uid);
-  if (!household) {
-    return res.status(404).json({ error: 'Household not found' });
+  if (!household || household.role !== 'owner') {
+    return res.status(403).json({ error: 'Only the household owner can upgrade the plan' });
   }
 
   const now = Date.now();
@@ -1097,6 +1100,20 @@ app.get('*', (req, res, next) => {
 // ══════════════════════════════════════════════════════════════
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+
+// Short-lived single-use WebSocket tickets so Firebase ID tokens are never logged in WS URLs
+const wsTickets = new Map();
+app.post('/api/ws-ticket', requireAuth, (req, res) => {
+  const now = Date.now();
+  if (wsTickets.size > 10_000) {
+    for (const [k, v] of wsTickets) {
+      if (now >= v.expiresAt) wsTickets.delete(k);
+    }
+  }
+  const ticket = crypto.randomBytes(24).toString('hex');
+  wsTickets.set(ticket, { user: req.user, expiresAt: now + 30_000 });
+  res.json({ ticket });
+});
 
 function isAllowedWsOrigin(origin) {
   if (!origin) return true;
@@ -1182,9 +1199,22 @@ server.on('upgrade', async (request, socket, head) => {
         socket.destroy();
         return;
       }
+      const ticket = url.searchParams.get('ticket') || '';
       const token = url.searchParams.get('token') || '';
       const slug = url.searchParams.get('household') || '';
-      const user = await verifyFirebaseToken(token);
+      let user;
+      if (ticket) {
+        const entry = wsTickets.get(ticket);
+        wsTickets.delete(ticket);
+        if (!entry || Date.now() >= entry.expiresAt) {
+          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+        user = entry.user;
+      } else {
+        user = await verifyFirebaseToken(token);
+      }
       upsertUserAndAcceptEmailInvites(user);
       const household = getUserHouseholdBySlug(slug, user.uid);
       if (!household) {
