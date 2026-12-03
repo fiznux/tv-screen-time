@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>TV Screen Time Control — tv.playz.id</title>
-  <meta name="theme-color" content="#0b1120" />
+  <title>Screen Time Control — Manage Family TVs from Any Phone | tv.playz.id</title>
+  <meta name="description" content="Lock, pause, or set screen time timers on all your Android TVs from any phone browser. No phone app required — share control with your family in seconds." />
+  <meta property="og:title" content="Screen Time Control — Family TV Timer & Remote Lock" />
+  <meta property="og:description" content="Control every Android TV in your home from your phone browser. Pair in seconds with a 6-digit code." />
+  <meta name="theme-color" content="#008069" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -19,6 +22,12 @@
         </div>
       </div>
 
+      <nav id="landing-nav" class="landing-nav hidden">
+        <a href="#how-it-works" class="nav-link">How It Works</a>
+        <a href="#features" class="nav-link">Features</a>
+        <button type="button" class="btn btn-wa-green btn-sm" data-google-signin>Sign in with Google</button>
+      </nav>
+
       <div id="user-area" class="user-area hidden">
         <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
         <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
@@ -26,13 +35,167 @@
       </div>
     </header>
 
+    <!-- View 0: WhatsApp-style Promotional Landing Page -->
+    <main id="view-landing" class="landing-page hidden">
+      <!-- Hero Showcase -->
+      <section class="wa-hero">
+        <div class="wa-hero-copy">
+          <div class="wa-badge">100% Browser-Based for Parents</div>
+          <h1>Manage family TV time from any phone.</h1>
+          <p class="wa-hero-sub">
+            Start a timer, add 5 bonus minutes, pause, or lock every Android TV in your house with one tap.
+            No phone app to install — just open <strong>tv.playz.id</strong>.
+          </p>
+          <div class="wa-hero-ctas">
+            <button type="button" class="btn btn-wa-green btn-lg" data-google-signin>
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path fill="#111B21" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                <path fill="#111B21" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.17 7.21 24 12 24Z"/>
+                <path fill="#111B21" d="M5.03 14.02A7.18 7.18 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"/>
+                <path fill="#111B21" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.83 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"/>
+              </svg>
+              <span>Get Started with Google</span>
+            </button>
+            <a href="#how-it-works" class="btn btn-wa-outline btn-lg">See How It Works ↓</a>
+          </div>
+          <p class="wa-hero-note">Free for families • Works on iPhone, Android &amp; Desktop</p>
+        </div>
+
+        <!-- Live Phone & TV Preview Mockup -->
+        <div class="wa-hero-mockup" aria-hidden="true">
+          <div class="mockup-card">
+            <div class="mockup-row">
+              <div>
+                <div class="mockup-tv-name">Living Room TV</div>
+                <span class="mockup-pill online">● Online • Awake</span>
+              </div>
+              <div class="mockup-timer">18:42</div>
+            </div>
+            <div class="mockup-btns">
+              <span class="m-btn green">10 min</span>
+              <span class="m-btn dark">+5 min</span>
+              <span class="m-btn red">🔒 Lock</span>
+            </div>
+          </div>
+
+          <div class="mockup-card locked">
+            <div class="mockup-row">
+              <div>
+                <div class="mockup-tv-name">Kids Room TV</div>
+                <span class="mockup-pill locked">● Online • Locked</span>
+              </div>
+              <div class="mockup-timer locked-txt">LOCKED</div>
+            </div>
+            <div class="mockup-btns">
+              <span class="m-btn teal">🔓 Unlock</span>
+              <span class="m-btn dark">+15 min</span>
+            </div>
+          </div>
+
+          <div class="mockup-pair-chip">
+            <span>Pair code on TV:</span>
+            <strong>482-915</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- How Easy It Is (3 Steps) -->
+      <section id="how-it-works" class="wa-section">
+        <div class="wa-section-head">
+          <span class="wa-eyebrow">SIMPLE SETUP</span>
+          <h2>Up and running in under 60 seconds</h2>
+          <p>No complicated router settings, no VPN, and nothing for parents to install on their phones.</p>
+        </div>
+
+        <div class="wa-steps-grid">
+          <article class="wa-step-card">
+            <div class="step-num">1</div>
+            <h3>Sign in on your phone</h3>
+            <p>Open <strong>tv.playz.id</strong> in Safari or Chrome and sign in with Google to create your family Household.</p>
+          </article>
+
+          <article class="wa-step-card">
+            <div class="step-num">2</div>
+            <h3>Pair your Android TV</h3>
+            <p>Open <em>Screen Time Control</em> on your TV, tap <strong>+ Add TV</strong> on your phone, and enter the 6-digit code.</p>
+          </article>
+
+          <article class="wa-step-card">
+            <div class="step-num">3</div>
+            <h3>Share with your partner</h3>
+            <p>Send an invite link to your spouse. Both phones stay synced in real time and control every TV together.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Features Grid -->
+      <section id="features" class="wa-section">
+        <div class="wa-section-head">
+          <span class="wa-eyebrow">BUILT FOR FAMILIES</span>
+          <h2>Everything you need for peaceful screen time</h2>
+        </div>
+
+        <div class="wa-features-grid">
+          <article class="wa-feature-card">
+            <div class="feat-icon">📱</div>
+            <h3>Zero Phone App Needed</h3>
+            <p>Works directly in any mobile or desktop browser. Bookmark your Household link like <code>tv.playz.id/family</code>.</p>
+          </article>
+
+          <article class="wa-feature-card">
+            <div class="feat-icon">📺</div>
+            <h3>Multi-TV Dashboard</h3>
+            <p>See every TV at a glance — online/offline, awake/asleep, locked status, and live countdowns.</p>
+          </article>
+
+          <article class="wa-feature-card">
+            <div class="feat-icon">⏱️</div>
+            <h3>One-Tap Timers &amp; Lock</h3>
+            <p>Give 10 minutes, set a custom timer, add +5 bonus minutes, pause for dinner, or lock immediately.</p>
+          </article>
+
+          <article class="wa-feature-card">
+            <div class="feat-icon">👨‍👩‍👧</div>
+            <h3>Shared Co-Parent Control</h3>
+            <p>Invite your spouse by email or link. Changes made on one phone appear instantly on the other.</p>
+          </article>
+
+          <article class="wa-feature-card">
+            <div class="feat-icon">🔌</div>
+            <h3>Reboot &amp; Unplug Proof</h3>
+            <p>The Android TV app remembers active locks and timers even if the TV is unplugged or restarted.</p>
+          </article>
+
+          <article class="wa-feature-card">
+            <div class="feat-icon">🛡️</div>
+            <h3>Play-Store-Safe &amp; Full Modes</h3>
+            <p>Supports both overlay lock enforcement and optional Accessibility Lock Guard so YouTube &amp; Netflix stay locked.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Bottom CTA -->
+      <section class="wa-cta-banner">
+        <div>
+          <h2>Ready for calmer TV time?</h2>
+          <p>Sign in with Google and pair your first Android TV in less than a minute.</p>
+        </div>
+        <button type="button" class="btn btn-wa-green btn-lg" data-google-signin>Continue with Google →</button>
+      </section>
+
+      <footer class="wa-footer">
+        <span>Screen Time Control • <strong>tv.playz.id</strong></span>
+        <span>Built for Android TV &amp; family browsers</span>
+      </footer>
+    </main>
+
     <!-- View 1: Loading -->
     <section id="view-loading" class="center-card">
       <div class="spinner"></div>
       <p class="muted">Connecting to tv.playz.id…</p>
     </section>
 
-    <!-- View 2: Sign In -->
+    <!-- View 2: Sign In (for direct /invite/... or /?pair=... flows) -->
     <section id="view-signin" class="center-card hidden">
       <div class="hero-icon">🛡️</div>
       <h1>Family TV Screen Time</h1>
@@ -42,7 +205,7 @@
       <div id="invite-preview-banner" class="invite-banner hidden">
         <strong id="invite-preview-text">You've been invited to a Household</strong>
       </div>
-      <button id="btn-google-signin" class="btn btn-google">
+      <button id="btn-google-signin" class="btn btn-google" data-google-signin>
         <svg viewBox="0 0 24 24" width="20" height="20">
           <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
           <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.17 7.21 24 12 24Z"/>
@@ -121,7 +284,7 @@
   <div id="modal-family" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Household Members & Invites</h3>
+        <h3>Household Members &amp; Invites</h3>
         <button type="button" class="btn-close" data-close="modal-family">✕</button>
       </div>
       <div id="family-members-list" class="members-list"></div>

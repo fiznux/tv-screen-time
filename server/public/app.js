@@ -34,9 +34,12 @@ let customTimerTvId = null;
 const el = (id) => document.getElementById(id);
 
 function showView(viewId) {
-  ['view-loading', 'view-signin', 'view-create-household', 'view-dashboard'].forEach((id) => {
+  ['view-landing', 'view-loading', 'view-signin', 'view-create-household', 'view-dashboard'].forEach((id) => {
     el(id).classList.toggle('hidden', id !== viewId);
   });
+  const isLanding = viewId === 'view-landing';
+  document.body.classList.toggle('is-landing', isLanding);
+  el('landing-nav')?.classList.toggle('hidden', !isLanding);
 }
 
 function toast(msg, ms = 2600) {
@@ -281,7 +284,7 @@ setInterval(() => {
 }, 1000);
 
 // ── Event Handlers ──
-el('btn-google-signin').addEventListener('click', async () => {
+async function signInWithGoogle() {
   try {
     await signInWithPopup(auth, provider);
   } catch (err) {
@@ -291,6 +294,10 @@ el('btn-google-signin').addEventListener('click', async () => {
       toast(err.message || 'Sign-in failed');
     }
   }
+}
+
+document.querySelectorAll('[data-google-signin]').forEach((btn) => {
+  btn.addEventListener('click', signInWithGoogle);
 });
 
 el('btn-signout').addEventListener('click', () => signOut(auth));
@@ -432,8 +439,13 @@ onAuthStateChanged(auth, async (user) => {
     idToken = null;
     if (ws) ws.close();
     el('user-area').classList.add('hidden');
+    const route = parseRoute();
     await handleInviteIfPresent();
-    showView('view-signin');
+    if (route.inviteToken || route.pairCode) {
+      showView('view-signin');
+    } else {
+      showView('view-landing');
+    }
     return;
   }
 
