@@ -9,6 +9,14 @@ import {
   signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
+import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported,
+  logEvent,
+  setUserId,
+  setUserProperties
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js';
+
 const firebaseConfig = {
   apiKey: "AIzaSyAGkuQkFPy-4ssQ2B4VAMaFcNc_Yr1OhnY",
   authDomain: "auth-tv.playz.id",
@@ -22,6 +30,46 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
+
+let analyticsInstance = null;
+const analyticsReady = isAnalyticsSupported()
+  .then((ok) => {
+    if (ok) analyticsInstance = getAnalytics(app);
+  })
+  .catch(() => {});
+
+function trackEvent(name, params = {}) {
+  try {
+    if (analyticsInstance) {
+      logEvent(analyticsInstance, name, params);
+    } else {
+      analyticsReady.then(() => {
+        if (analyticsInstance) logEvent(analyticsInstance, name, params);
+      }).catch(() => {});
+    }
+  } catch {}
+}
+
+function trackScreen(viewId) {
+  const screenName = String(viewId || '').replace(/^view-/, '');
+  trackEvent('screen_view', {
+    firebase_screen: screenName,
+    firebase_screen_class: 'WebApp'
+  });
+}
+
+function setAnalyticsUser(user, household = null) {
+  try {
+    if (!analyticsInstance) return;
+    setUserId(analyticsInstance, user?.uid || null);
+    const props = {};
+    if (household?.plan) props.household_plan = household.plan;
+    if (household?.role) props.household_role = household.role;
+    if (Object.keys(props).length > 0) {
+      setUserProperties(analyticsInstance, props);
+    }
+  } catch {}
+}
 
 let currentUser = null;
 let idToken = null;
@@ -41,6 +89,7 @@ function showView(viewId) {
   const isLanding = viewId === 'view-landing';
   document.body.classList.toggle('is-landing', isLanding);
   el('landing-nav')?.classList.toggle('hidden', !isLanding);
+  if (viewId !== 'view-loading') trackScreen(viewId);
 }
 
 function toast(msg, ms = 2600) {
@@ -208,6 +257,12 @@ async function openHousehold(slug) {
     el('input-parent-pin').value = activeHousehold.parent_pin || '';
   }
   updatePlanBadge(activeHousehold.plan);
+  setAnalyticsUser(currentUser, activeHousehold);
+  trackEvent('household_opened', {
+    plan: activeHousehold.plan || 'free',
+    role: activeHousehold.role || 'member',
+    device_count: tvs.length
+  });
   renderTvs();
   renderMembers(data.members || [], data.invites || []);
   showView('view-dashboard');
@@ -378,6 +433,7 @@ async function connectHouseholdWs(slug) {
             toast(msg.error);
           } else if (msg.imageDataUrl) {
             showScreenshotImage(msg.imageDataUrl, msg.capturedAt, msg.tvId);
+            trackEvent('screenshot_received', { source: 'ws' });
           }
         }
       }
@@ -406,34 +462,46 @@ setInterval(() => {
 }, 1000);
 
 // ── Event Handlers ──
-async function signInWithGoogle() {
+async function signInWithGoogle(source = 'button') {
+  trackEvent('sign_in_click', { method: 'google', source });
   try {
     const cred = await signInWithPopup(auth, provider);
     if (cred?.user) {
       currentUser = cred.user;
       idToken = await cred.user.getIdToken(true);
+      trackEvent('login', { method: 'google', flow: 'popup' });
       await loadBootstrap();
     }
   } catch (err) {
     if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+      trackEvent('sign_in_redirect_fallback', { code: err.code });
       await signInWithRedirect(auth, provider);
     } else {
+      trackEvent('sign_in_error', { code: err?.code || 'unknown' });
       toast(err.message || 'Sign-in failed');
     }
   }
 }
 
-document.querySelectorAll('[data-google-signin]').forEach((btn) => {
-  btn.addEventListener('click', signInWithGoogle);
+document.querySelectorAll('[data-google-signin]').forEach((btn, idx) => {
+  btn.addEventListener('click', () => signInWithGoogle(btn.closest('nav') ? 'navbar' : `cta_${idx}`));
 });
 
-el('btn-account-menu')?.addEventListener('click', () => el('modal-account').classList.remove('hidden'));
+el('btn-account-menu')?.addEventListener('click', () => {
+  trackEvent('account_menu_opened');
+  el('modal-account').classList.remove('hidden');
+});
 el('btn-signout').addEventListener('click', () => {
   el('modal-account')?.classList.add('hidden');
+  trackEvent('logout');
+  setAnalyticsUser(null);
   signOut(auth);
 });
 
-el('household-select').addEventListener('change', (e) => openHousehold(e.target.value));
+el('household-select').addEventListener('change', (e) => {
+  trackEvent('household_switched');
+  openHousehold(e.target.value);
+});
 
 el('btn-recheck-invites')?.addEventListener('click', async () => {
   try {
@@ -456,6 +524,7 @@ el('form-create-household').addEventListener('submit', async (e) => {
       body: JSON.stringify({ name, slug })
     });
     households.push(created);
+    trackEvent('household_created', { source: households.length === 1 ? 'onboarding' : 'modal' });
     await openHousehold(created.slug);
     toast('Household created!');
   } catch (err) {
@@ -463,20 +532,32 @@ el('form-create-household').addEventListener('submit', async (e) => {
   }
 });
 
-el('btn-open-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
-el('btn-empty-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
-el('btn-open-setup-guide')?.addEventListener('click', () => el('modal-setup-guide').classList.remove('hidden'));
+el('btn-open-add-tv').addEventListener('click', () => {
+  trackEvent('pair_modal_opened', { source: 'header' });
+  el('modal-add-tv').classList.remove('hidden');
+});
+el('btn-empty-add-tv').addEventListener('click', () => {
+  trackEvent('pair_modal_opened', { source: 'empty_state' });
+  el('modal-add-tv').classList.remove('hidden');
+});
+el('btn-open-setup-guide')?.addEventListener('click', () => {
+  trackEvent('setup_guide_opened', { source: 'dashboard' });
+  el('modal-setup-guide').classList.remove('hidden');
+});
 el('btn-add-modal-guide')?.addEventListener('click', () => {
   el('modal-add-tv').classList.add('hidden');
+  trackEvent('setup_guide_opened', { source: 'pair_modal' });
   el('modal-setup-guide').classList.remove('hidden');
 });
 el('btn-setup-to-add')?.addEventListener('click', () => {
   el('modal-setup-guide').classList.add('hidden');
+  trackEvent('pair_modal_opened', { source: 'setup_guide' });
   el('modal-add-tv').classList.remove('hidden');
 });
 document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.setupTab;
+    trackEvent('setup_guide_tab_switched', { device_type: target });
     document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((t) => {
       t.classList.toggle('active', t.dataset.setupTab === target);
     });
@@ -487,6 +568,7 @@ document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
 document.querySelectorAll('.setup-tab[data-family-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.familyTab;
+    trackEvent('family_tab_switched', { tab: target });
     document.querySelectorAll('.setup-tab[data-family-tab]').forEach((t) => {
       t.classList.toggle('active', t.dataset.familyTab === target);
     });
@@ -497,10 +579,12 @@ document.querySelectorAll('.setup-tab[data-family-tab]').forEach((tab) => {
 
 el('btn-members').addEventListener('click', () => {
   el('modal-account')?.classList.add('hidden');
+  trackEvent('family_modal_opened');
   el('modal-family').classList.remove('hidden');
 });
 el('btn-open-support')?.addEventListener('click', () => {
   el('modal-account')?.classList.add('hidden');
+  trackEvent('support_modal_opened');
   if (currentUser?.email) {
     el('input-support-email').value = currentUser.email;
   }
@@ -534,6 +618,7 @@ document.querySelectorAll('[data-contact-form]').forEach((form) => {
 
       msgInput.value = '';
       successBox?.classList.remove('hidden');
+      trackEvent('support_message_sent', { source: form.id === 'form-contact-landing' ? 'landing' : 'modal' });
       toast('Support message sent!');
     } catch (err) {
       toast(err.message || 'Failed to send message');
@@ -554,6 +639,7 @@ el('btn-leave-household')?.addEventListener('click', async () => {
   if (!confirm(`Leave "${activeHousehold.name}"?`)) return;
   try {
     await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/leave`, { method: 'POST' });
+    trackEvent('household_left');
     el('modal-family').classList.add('hidden');
     if (ws) {
       ws.close();
@@ -644,6 +730,7 @@ function handleScannedQrText(raw) {
   }
   stopQrScanner();
   el('input-tv-name')?.focus();
+  trackEvent('qr_scanner_detected', { device_type: type || 'unknown' });
   toast(`QR scanned (${code.slice(0, 3)}-${code.slice(3)})!`);
   return true;
 }
@@ -666,6 +753,7 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
     return;
   }
   try {
+    trackEvent('qr_scanner_started');
     qrStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' } },
       audio: false
@@ -702,6 +790,7 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
     scanFrame();
   } catch (err) {
     stopQrScanner();
+    trackEvent('qr_scanner_error', { reason: err?.name || 'denied' });
     toast(err?.message || 'Camera permission denied');
   }
 });
@@ -717,6 +806,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
       method: 'POST',
       body: JSON.stringify({ code, name, householdSlug: activeHousehold.slug })
     });
+    trackEvent('device_paired', { device_type: selectedDeviceType || 'tv' });
     el('modal-add-tv').classList.add('hidden');
     el('input-pair-code').value = '';
     el('input-tv-name').value = '';
@@ -744,6 +834,10 @@ el('form-invite').addEventListener('submit', async (e) => {
         : `✓ ${email} invited! Just tell them to open tv.playz.id and sign in with Google (or share the link below).`;
     }
     el('invite-result-box').classList.remove('hidden');
+    trackEvent('partner_invited', {
+      method: email ? 'email' : 'link',
+      added_immediately: Boolean(res.addedImmediately)
+    });
     await openHousehold(activeHousehold.slug);
     toast(res.addedImmediately ? 'Partner added!' : 'Partner invited!');
   } catch (err) {
@@ -784,6 +878,7 @@ el('family-members-list')?.addEventListener('click', async (e) => {
 
 el('btn-copy-invite').addEventListener('click', async () => {
   await navigator.clipboard.writeText(el('invite-url-output').value);
+  trackEvent('invite_link_copied');
   toast('Invite link copied!');
 });
 
@@ -794,11 +889,13 @@ el('btn-share-invite')?.addEventListener('click', async () => {
   if (typeof navigator.share === 'function') {
     try {
       await navigator.share({ title: 'Join Family Household', text, url });
+      trackEvent('invite_link_shared', { method: 'web_share' });
       return;
     } catch (err) {
       if (err?.name === 'AbortError') return;
     }
   }
+  trackEvent('invite_link_shared', { method: 'whatsapp' });
   window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener,noreferrer');
 });
 
@@ -835,6 +932,7 @@ async function handleTvAction(action, tvId) {
       if (!confirm('Remove this device from your household?')) return;
       await api(`/api/tvs/${encodeURIComponent(tvId)}`, { method: 'DELETE' });
       tvs = tvs.filter((t) => t.id !== tvId);
+      trackEvent('device_unpaired');
       renderTvs();
       toast('Device removed');
       return;
@@ -864,6 +962,10 @@ async function handleTvAction(action, tvId) {
         body: JSON.stringify(body)
       });
       if (idx >= 0) tvs[idx] = res.tv;
+      trackEvent('tv_control_action', {
+        control_action: action,
+        device_type: res.tv?.deviceType || 'tv'
+      });
       renderTvs();
     } catch (err) {
       if (idx >= 0 && prevSnapshot) {
@@ -968,6 +1070,7 @@ async function requestFreshScreenshot(tvId, keepExistingPreview = false) {
     el('screenshot-status-text').textContent = 'Requesting live screenshot from TV…';
   }
   try {
+    trackEvent('screenshot_requested');
     await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`, { method: 'POST' });
     // Poll fallback in case WS event was missed or TV uses HTTPS polling
     setTimeout(async () => {
@@ -976,6 +1079,7 @@ async function requestFreshScreenshot(tvId, keepExistingPreview = false) {
         const latest = await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`);
         if (latest.imageDataUrl) {
           showScreenshotImage(latest.imageDataUrl, latest.capturedAt, tvId);
+          trackEvent('screenshot_received', { source: 'poll' });
         }
       } catch {}
     }, 3500);
@@ -1021,6 +1125,7 @@ el('form-rename')?.addEventListener('submit', async (e) => {
     const idx = tvs.findIndex((t) => t.id === activeRenameTvId);
     if (idx >= 0) tvs[idx] = res.tv;
     el('modal-rename').classList.add('hidden');
+    trackEvent('device_renamed');
     renderTvs();
     toast('Device renamed!');
   } catch (err) {
@@ -1038,6 +1143,7 @@ el('form-parent-pin')?.addEventListener('submit', async (e) => {
       body: JSON.stringify({ pin })
     });
     activeHousehold.parent_pin = res.parentPin;
+    trackEvent('pin_updated');
     toast(`Emergency PIN saved (${res.parentPin})!`);
   } catch (err) {
     toast(err.message);
@@ -1053,6 +1159,10 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
     btn.textContent = 'Syncing…';
     const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/sync`, {
       method: 'POST'
+    });
+    trackEvent('devices_force_synced', {
+      online_count: res.pushedOnlineCount,
+      total_devices: res.totalDevices
     });
     toast(`Synced to ${res.pushedOnlineCount}/${res.totalDevices} online device(s)`);
   } catch (err) {
@@ -1088,6 +1198,7 @@ el('form-schedule')?.addEventListener('submit', async (e) => {
     const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
     if (idx >= 0) tvs[idx] = res.tv;
     el('modal-schedule').classList.add('hidden');
+    trackEvent('tv_control_action', { control_action: 'schedule_saved', minutes: dailyLimitMinutes });
     renderTvs();
     toast(`Daily schedule saved (${dailyLimitMinutes}m/day)!`);
   } catch (err) {
@@ -1105,6 +1216,7 @@ el('btn-disable-schedule')?.addEventListener('click', async () => {
     const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
     if (idx >= 0) tvs[idx] = res.tv;
     el('modal-schedule').classList.add('hidden');
+    trackEvent('tv_control_action', { control_action: 'schedule_disabled' });
     renderTvs();
     toast('Daily schedule turned off');
   } catch (err) {
@@ -1132,14 +1244,20 @@ function openCheckoutModal(planKey = 'lifetime') {
   el('checkout-total-amount').textContent = PLAN_PRICES[select?.value || 'lifetime'];
   el('checkout-success-box')?.classList.add('hidden');
   el('modal-checkout').classList.remove('hidden');
+  trackEvent('begin_checkout', {
+    currency: 'IDR',
+    value: 199000,
+    items: [{ item_id: planKey, item_name: 'Family Lifetime' }]
+  });
 }
 
 document.querySelectorAll('[data-select-plan]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const planKey = btn.dataset.selectPlan || 'lifetime';
+    trackEvent('select_item', { item_list_name: 'pricing', items: [{ item_id: planKey }] });
     if (!currentUser) {
       pendingPlanSelection = planKey;
-      signInWithGoogle();
+      signInWithGoogle('pricing_plan');
       return;
     }
     openCheckoutModal(planKey);
@@ -1177,6 +1295,14 @@ el('form-checkout')?.addEventListener('submit', async (e) => {
     });
     activeHousehold.plan = res.plan;
     updatePlanBadge(res.plan);
+    setAnalyticsUser(currentUser, activeHousehold);
+    trackEvent('purchase', {
+      transaction_id: res.orderId,
+      currency: 'IDR',
+      value: res.amountIdr || 199000,
+      payment_type: el('checkout-method-select').value,
+      items: [{ item_id: res.plan, item_name: 'Family Lifetime' }]
+    });
     successBox.textContent = `✅ Demo payment successful! Order ${res.orderId} activated ${res.plan.toUpperCase()} on ${activeHousehold.name}.`;
     successBox.classList.remove('hidden');
     toast('Plan upgraded (Demo)!');
