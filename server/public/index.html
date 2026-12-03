@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203ab" />
+  <link rel="stylesheet" href="/styles.css?v=20261203ac" />
 
   <script type="application/ld+json">
   {
@@ -706,11 +706,6 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><path d="M14 14h3v3"/></svg>
           <span>Scan QR Code on Device</span>
         </button>
-        <div id="qr-scanner-box" class="qr-scanner-box hidden">
-          <video id="qr-video" playsinline autoplay muted></video>
-          <canvas id="qr-canvas" class="hidden"></canvas>
-          <button type="button" id="btn-stop-qr" class="btn btn-ghost btn-sm btn-block" style="margin-top:8px;">Stop Camera</button>
-        </div>
         <label class="field">
           <span>Device Name</span>
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
@@ -1044,6 +1039,16 @@
 
         <div id="checkout-success-box" class="contact-success hidden"></div>
       </form>
+    </div>
+  </div>
+
+  <div id="qr-scanner-box" class="qr-scanner-box hidden" role="dialog" aria-label="QR Code Scanner">
+    <video id="qr-video" playsinline autoplay muted></video>
+    <canvas id="qr-canvas" class="hidden"></canvas>
+    <div class="qr-overlay">
+      <div class="qr-hint">Point camera at the QR code on your TV or phone</div>
+      <div class="qr-reticle" aria-hidden="true"></div>
+      <button type="button" id="btn-stop-qr" class="btn qr-cancel-btn">Cancel</button>
     </div>
   </div>
 
