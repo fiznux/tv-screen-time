@@ -247,6 +247,25 @@ function updateProfileUI(user, role) {
   }
 }
 
+function renderHouseholdsModal(activeSlug) {
+  const list = el('households-list');
+  if (!list) return;
+  list.innerHTML = households.map((h) => {
+    const isActive = h.slug === activeSlug;
+    return `
+      <button type="button" class="hh-option-btn ${isActive ? 'is-active' : ''}" data-switch-slug="${escapeHtml(h.slug)}">
+        <div>
+          <div class="hh-option-title">${escapeHtml(h.name)}</div>
+          <div class="hh-option-sub">tv.playz.id/${escapeHtml(h.slug)} • ${escapeHtml(h.role || 'member')}</div>
+        </div>
+        ${isActive
+          ? '<span class="pill online">Active</span>'
+          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>'}
+      </button>
+    `;
+  }).join('');
+}
+
 async function openHousehold(slug) {
   const data = await api(`/api/households/${encodeURIComponent(slug)}`);
   activeHousehold = data.household;
@@ -257,11 +276,7 @@ async function openHousehold(slug) {
     window.history.replaceState({}, '', `/${slug}`);
   }
 
-  const select = el('household-select');
-  select.innerHTML = households
-    .map((h) => `<option value="${h.slug}" ${h.slug === slug ? 'selected' : ''}>${escapeHtml(h.name)}</option>`)
-    .join('');
-  select.classList.toggle('hidden', households.length < 2);
+  renderHouseholdsModal(slug);
 
   el('dash-hh-name').textContent = activeHousehold.name;
   el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
@@ -549,9 +564,31 @@ el('form-delete-account')?.addEventListener('submit', async (e) => {
   }
 });
 
-el('household-select').addEventListener('change', (e) => {
-  trackEvent('household_switched');
-  openHousehold(e.target.value);
+el('btn-switch-household')?.addEventListener('click', () => {
+  renderHouseholdsModal(activeHousehold?.slug);
+  el('modal-households')?.classList.remove('hidden');
+});
+
+el('btn-account-households')?.addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
+  renderHouseholdsModal(activeHousehold?.slug);
+  el('modal-households')?.classList.remove('hidden');
+});
+
+el('households-list')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-switch-slug]');
+  if (!btn) return;
+  const slug = btn.dataset.switchSlug;
+  el('modal-households')?.classList.add('hidden');
+  if (slug && slug !== activeHousehold?.slug) {
+    trackEvent('household_switched');
+    openHousehold(slug);
+  }
+});
+
+el('btn-modal-add-household')?.addEventListener('click', () => {
+  el('modal-households')?.classList.add('hidden');
+  showView('view-create-household');
 });
 
 el('btn-recheck-invites')?.addEventListener('click', async () => {

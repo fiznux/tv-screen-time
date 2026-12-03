@@ -984,6 +984,71 @@ textarea:focus {
   font-size: 22px;
 }
 
+.hh-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 4px 10px 4px 6px;
+  margin: -4px 0 2px -6px;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hh-switcher-btn:hover {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--border);
+}
+
+.hh-switcher-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.hh-option-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hh-option-btn:hover {
+  background: #ebedf0;
+}
+
+.hh-option-btn.is-active {
+  background: #eafdf0;
+  border-color: rgba(0, 128, 105, 0.35);
+}
+
+.hh-option-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hh-option-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .tv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
