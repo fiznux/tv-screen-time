@@ -1044,6 +1044,25 @@ el('form-parent-pin')?.addEventListener('submit', async (e) => {
   }
 });
 
+el('btn-sync-pin')?.addEventListener('click', async () => {
+  if (!activeHousehold) return;
+  const btn = el('btn-sync-pin');
+  const orig = btn.textContent;
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Syncing…';
+    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/sync`, {
+      method: 'POST'
+    });
+    toast(`Synced to ${res.pushedOnlineCount}/${res.totalDevices} online device(s)`);
+  } catch (err) {
+    toast(err.message || 'Sync failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
+
 let activeScheduleTvId = null;
 
 function openScheduleModal(tvId) {

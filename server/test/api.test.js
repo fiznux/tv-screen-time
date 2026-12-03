@@ -274,6 +274,14 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   }).then((r) => r.json());
   assert.equal(pollPinRes.parentPin, '5678');
 
+  const syncRes = await api('/api/households/keluarga-harmoni/sync', {
+    method: 'POST',
+    token: dadToken
+  });
+  assert.equal(syncRes.status, 200);
+  assert.equal(syncRes.data.ok, true);
+  assert.equal(syncRes.data.totalDevices, 2);
+
   // 17. Host removes member, and member can re-join & leave household
   const removeMomRes = await api('/api/households/keluarga-harmoni/members/uid-mom', {
     method: 'DELETE',

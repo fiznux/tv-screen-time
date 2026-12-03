@@ -79,6 +79,10 @@ class MainActivity : AppCompatActivity() {
             registerReceiver(stateReceiver, filter)
         }
 
+        findViewById<Button>(R.id.btnSyncNow)?.setOnClickListener {
+            forceSyncNow()
+        }
+
         if (store.deviceToken != null) {
             startScreenTimeService()
             showPairedPanel()
@@ -188,6 +192,37 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.txtConnectionState).text =
             if (wsConnected) "Connected live to tv.playz.id" else "Syncing with tv.playz.id..."
+        findViewById<TextView>(R.id.txtPinSyncStatus)?.text =
+            if (state.parentPin.length == 4) "Offline PIN: Synced & ready" else "Offline PIN: Waiting for sync"
+    }
+
+    private fun forceSyncNow() {
+        val token = store.deviceToken ?: return
+        val btn = findViewById<Button>(R.id.btnSyncNow)
+        btn?.isEnabled = false
+        btn?.text = "Syncing..."
+        executor.execute {
+            try {
+                val polled = api.pollState(token)
+                handler.post {
+                    btn?.isEnabled = true
+                    btn?.text = "Sync Now"
+                    if (polled != null) {
+                        store.saveState(polled.first)
+                        updatePairedUi(polled.first, true)
+                        Toast.makeText(this, "Synced with tv.playz.id", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this, "Sync failed — check Wi-Fi", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    btn?.isEnabled = true
+                    btn?.text = "Sync Now"
+                    Toast.makeText(this, "Sync error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun formatSeconds(secs: Int): String {

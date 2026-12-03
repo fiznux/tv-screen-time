@@ -457,6 +457,22 @@ app.post('/api/households/:slug/pin', requireAuth, (req, res) => {
   res.json({ ok: true, parentPin: pin });
 });
 
+// ── Force sync current household state & PIN to all online devices ──
+app.post('/api/households/:slug/sync', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found' });
+  }
+  const tvs = db.prepare('SELECT id FROM tvs WHERE household_id = ?').all(household.id);
+  let pushedOnlineCount = 0;
+  for (const t of tvs) {
+    const sockets = tvConnections.get(t.id);
+    if (sockets && sockets.size > 0) pushedOnlineCount += 1;
+    broadcastTvState(t.id);
+  }
+  res.json({ ok: true, totalDevices: tvs.length, pushedOnlineCount });
+});
+
 // ── Pair a TV using its 6-digit code ──
 app.post('/api/tvs/pair', requireAuth, (req, res) => {
   if (!checkRateLimit(`pair_submit:${req.user.uid}:${getClientIp(req)}`, 10, 60_000)) {
