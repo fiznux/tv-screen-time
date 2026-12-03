@@ -773,11 +773,16 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
 });
 
 // ── Static Web App & SPA Fallback ──
-app.use(express.static(PUBLIC_DIR));
+app.use(express.static(PUBLIC_DIR, {
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  }
+}));
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/') || req.path.startsWith('/ws/')) {
     return next();
   }
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
