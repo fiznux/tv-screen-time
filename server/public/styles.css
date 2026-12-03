@@ -981,6 +981,55 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
   color: var(--text);
+  transition: color 0.2s ease;
+}
+
+.tv-countdown.is-urgent,
+.tv-countdown.is-locked-text {
+  color: var(--danger);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.skeleton-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #eff2f4 25%, #e4e8ec 50%, #eff2f4 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.skeleton-line.h-lg {
+  height: 36px;
+  margin-top: 8px;
+}
+
+.skeleton-line.w-30 { width: 32%; }
+.skeleton-line.w-45 { width: 48%; }
+.skeleton-line.w-60 { width: 64%; }
+
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .account-pill-btn {

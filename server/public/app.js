@@ -293,7 +293,7 @@ function renderTvs() {
         </div>
 
         <div class="tv-timer-box">
-          <div class="tv-countdown" data-countdown="${tv.id}">${statusLabel}</div>
+          <div class="tv-countdown ${tv.isLocked ? 'is-locked-text' : (!tv.isPaused && rem > 0 && rem <= 120) ? 'is-urgent' : ''}" data-countdown="${tv.id}">${statusLabel}</div>
         </div>
 
         <div class="tv-controls-primary">
@@ -400,6 +400,8 @@ setInterval(() => {
     if (!node) continue;
     const rem = getLiveRemaining(tv);
     node.textContent = tv.isLocked ? 'LOCKED' : tv.isPaused ? 'PAUSED' : rem > 0 ? formatDuration(rem) : 'FREE';
+    node.classList.toggle('is-locked-text', Boolean(tv.isLocked));
+    node.classList.toggle('is-urgent', !tv.isLocked && !tv.isPaused && rem > 0 && rem <= 120);
   }
 }, 1000);
 
@@ -844,7 +846,8 @@ async function handleTvAction(action, tvId) {
         ? { action: 'add', minutes: 5 }
         : { action };
 
-    // Optimistic state update for instant tactile feel
+    // Tactile haptic + optimistic state update
+    try { navigator.vibrate?.(10); } catch {}
     const idx = tvs.findIndex((t) => t.id === tvId);
     const prevSnapshot = idx >= 0 ? { ...tvs[idx] } : null;
     if (idx >= 0) {

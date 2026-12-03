@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203z" />
+  <link rel="stylesheet" href="/styles.css?v=20261203aa" />
 
   <script type="application/ld+json">
   {
@@ -499,10 +499,18 @@
       </footer>
     </main>
 
-    <!-- View 1: Loading -->
-    <section id="view-loading" class="center-card">
-      <div class="spinner"></div>
-      <p class="muted">Connecting to tv.playz.id…</p>
+    <!-- View 1: Loading Skeleton -->
+    <section id="view-loading" class="skeleton-stack" aria-label="Loading">
+      <div class="skeleton-card">
+        <div class="skeleton-line w-45"></div>
+        <div class="skeleton-line w-30"></div>
+        <div class="skeleton-line h-lg w-60"></div>
+      </div>
+      <div class="skeleton-card">
+        <div class="skeleton-line w-45"></div>
+        <div class="skeleton-line w-30"></div>
+        <div class="skeleton-line h-lg w-60"></div>
+      </div>
     </section>
 
     <!-- View 2: Sign In (for direct /invite/... or /?pair=... flows) -->
@@ -1041,6 +1049,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203z"></script>
+  <script type="module" src="/app.js?v=20261203aa"></script>
 </body>
 </html>
