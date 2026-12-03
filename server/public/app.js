@@ -135,7 +135,7 @@ async function loadBootstrap() {
   await openHousehold(target.slug);
 
   if (pairCode) {
-    el('input-pair-code').value = pairCode.replace(/\D/g, '').slice(0, 6);
+    el('input-pair-code').value = formatPairCode(pairCode);
     if (pairType === 'phone' || pairType === 'tv') {
       el('input-device-type').value = pairType;
     }
@@ -434,6 +434,19 @@ document.querySelectorAll('[data-close]').forEach((btn) => {
   });
 });
 
+function formatPairCode(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 6);
+  return digits.length > 3 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
+}
+
+el('input-pair-code')?.addEventListener('input', (e) => {
+  const input = e.target;
+  const formatted = formatPairCode(input.value);
+  if (input.value !== formatted) {
+    input.value = formatted;
+  }
+});
+
 // ── QR Code Scanner (BarcodeDetector + jsQR fallback) ──
 let qrStream = null;
 let qrTimer = null;
@@ -470,7 +483,7 @@ function handleScannedQrText(raw) {
 
   if (code.length !== 6) return false;
 
-  el('input-pair-code').value = code;
+  el('input-pair-code').value = formatPairCode(code);
   if (type && el('input-device-type')) {
     el('input-device-type').value = type;
   }
