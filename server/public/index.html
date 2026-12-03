@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203h" />
+  <link rel="stylesheet" href="/styles.css?v=20261203i" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -444,8 +444,16 @@
         </label>
         <label class="field">
           <span>6-Digit Pairing Code (shown on device)</span>
-          <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input" />
+          <div class="pair-code-row">
+            <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input" />
+            <button type="button" id="btn-scan-qr" class="btn btn-ghost" title="Scan QR Code">📷 Scan QR</button>
+          </div>
         </label>
+        <div id="qr-scanner-box" class="qr-scanner-box hidden">
+          <video id="qr-video" playsinline autoplay muted></video>
+          <canvas id="qr-canvas" class="hidden"></canvas>
+          <button type="button" id="btn-stop-qr" class="btn btn-ghost btn-sm btn-block" style="margin-top:8px;">Stop Camera</button>
+        </div>
         <label class="field">
           <span>Device Name</span>
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
@@ -726,6 +734,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203g"></script>
+  <script type="module" src="/app.js?v=20261203i"></script>
 </body>
 </html>

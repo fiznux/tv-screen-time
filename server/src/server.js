@@ -28,10 +28,10 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss: https://*.googleapis.com https://*.firebaseio.com https://tv-easy-control.firebaseapp.com; frame-src 'self' https://accounts.google.com https://tv-easy-control.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss: https://*.googleapis.com https://*.firebaseio.com https://tv-easy-control.firebaseapp.com; frame-src 'self' https://accounts.google.com https://tv-easy-control.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });
@@ -607,7 +607,7 @@ app.post('/api/tv/pair/request', (req, res) => {
     pairSecret,
     deviceType,
     displayCode: `${code.slice(0, 3)}-${code.slice(3)}`,
-    pairUrl: `${PUBLIC_BASE_URL}/?pair=${code}`,
+    pairUrl: `${PUBLIC_BASE_URL}/?pair=${code}&type=${deviceType}`,
     expiresInSeconds: 600
   });
 });

@@ -64,10 +64,11 @@ function parseRoute() {
   const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
   const params = new URLSearchParams(window.location.search);
   const pairParam = params.get('pair');
+  const pairType = params.get('type');
   if (path.startsWith('invite/')) {
-    return { inviteToken: path.slice('invite/'.length), slug: null, pairCode: pairParam };
+    return { inviteToken: path.slice('invite/'.length), slug: null, pairCode: pairParam, pairType };
   }
-  return { inviteToken: null, slug: path || null, pairCode: pairParam };
+  return { inviteToken: null, slug: path || null, pairCode: pairParam, pairType };
 }
 
 async function api(pathname, options = {}) {
@@ -128,13 +129,16 @@ async function loadBootstrap() {
     return;
   }
 
-  const { slug, pairCode } = parseRoute();
+  const { slug, pairCode, pairType } = parseRoute();
   const preferredSlug = joinedSlug || slug;
   const target = households.find((h) => h.slug === preferredSlug) || households[0];
   await openHousehold(target.slug);
 
   if (pairCode) {
     el('input-pair-code').value = pairCode.replace(/\D/g, '').slice(0, 6);
+    if (pairType === 'phone' || pairType === 'tv') {
+      el('input-device-type').value = pairType;
+    }
     el('modal-add-tv').classList.remove('hidden');
   }
 }
@@ -424,8 +428,117 @@ el('btn-new-household').addEventListener('click', () => {
 });
 
 document.querySelectorAll('[data-close]').forEach((btn) => {
-  btn.addEventListener('click', () => el(btn.dataset.close).classList.add('hidden'));
+  btn.addEventListener('click', () => {
+    if (btn.dataset.close === 'modal-add-tv') stopQrScanner();
+    el(btn.dataset.close).classList.add('hidden');
+  });
 });
+
+// ── QR Code Scanner (BarcodeDetector + jsQR fallback) ──
+let qrStream = null;
+let qrTimer = null;
+
+function stopQrScanner() {
+  if (qrTimer) {
+    clearTimeout(qrTimer);
+    qrTimer = null;
+  }
+  if (qrStream) {
+    qrStream.getTracks().forEach((t) => t.stop());
+    qrStream = null;
+  }
+  const video = el('qr-video');
+  if (video) video.srcObject = null;
+  el('qr-scanner-box')?.classList.add('hidden');
+}
+
+function handleScannedQrText(raw) {
+  const text = String(raw || '').trim();
+  let code = '';
+  let type = null;
+
+  try {
+    const u = new URL(text);
+    const p = u.searchParams.get('pair');
+    const t = u.searchParams.get('type');
+    if (p) code = p.replace(/\D/g, '').slice(0, 6);
+    if (t === 'phone' || t === 'tv') type = t;
+  } catch {
+    const digits = text.replace(/\D/g, '');
+    if (digits.length === 6) code = digits;
+  }
+
+  if (code.length !== 6) return false;
+
+  el('input-pair-code').value = code;
+  if (type && el('input-device-type')) {
+    el('input-device-type').value = type;
+  }
+  stopQrScanner();
+  el('input-tv-name')?.focus();
+  toast(`QR scanned (${code.slice(0, 3)}-${code.slice(3)})!`);
+  return true;
+}
+
+async function ensureJsQr() {
+  if (window.jsQR) return window.jsQR;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return window.jsQR;
+}
+
+el('btn-scan-qr')?.addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast('Camera scanning not supported in this browser. Enter the 6-digit code instead.');
+    return;
+  }
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    const video = el('qr-video');
+    video.srcObject = qrStream;
+    await video.play();
+    el('qr-scanner-box')?.classList.remove('hidden');
+
+    const detector = typeof window.BarcodeDetector === 'function'
+      ? new window.BarcodeDetector({ formats: ['qr_code'] })
+      : null;
+    const jsQrFn = detector ? null : await ensureJsQr().catch(() => null);
+    const canvas = el('qr-canvas');
+    const ctx = canvas?.getContext('2d', { willReadFrequently: true });
+
+    const scanFrame = async () => {
+      if (!qrStream) return;
+      try {
+        if (detector && video.readyState >= 2) {
+          const codes = await detector.detect(video);
+          if (codes.length > 0 && handleScannedQrText(codes[0].rawValue)) return;
+        } else if (jsQrFn && ctx && video.readyState >= 2 && video.videoWidth > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const hit = jsQrFn(img.data, img.width, img.height);
+          if (hit?.data && handleScannedQrText(hit.data)) return;
+        }
+      } catch {}
+      qrTimer = setTimeout(scanFrame, 250);
+    };
+    scanFrame();
+  } catch (err) {
+    stopQrScanner();
+    toast(err?.message || 'Camera permission denied');
+  }
+});
+
+el('btn-stop-qr')?.addEventListener('click', stopQrScanner);
 
 el('form-add-tv').addEventListener('submit', async (e) => {
   e.preventDefault();
