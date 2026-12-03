@@ -93,8 +93,10 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_tvs_household ON tvs(household_id);
+  CREATE INDEX IF NOT EXISTS idx_tvs_active_timer ON tvs(is_locked, is_paused, timer_ends_at);
   CREATE INDEX IF NOT EXISTS idx_members_uid ON household_members(uid);
   CREATE INDEX IF NOT EXISTS idx_invites_email ON household_invites(invited_email);
+  CREATE INDEX IF NOT EXISTS idx_pairing_expires ON pairing_codes(expires_at);
 `);
 
 export function generateId(prefix = '') {

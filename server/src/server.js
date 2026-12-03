@@ -27,8 +27,11 @@ app.use(express.json({ limit: '1mb' }));
 // Live WebSocket connection registries
 // tvConnections: Map<tvId, Set<WebSocket>>
 // clientConnections: Map<householdId, Set<WebSocket>>
+// lastSeenWriteAt: Map<tvId, number> (debounces SQLite last_seen_at writes to max once per 60s)
 const tvConnections = new Map();
 const clientConnections = new Map();
+const lastSeenWriteAt = new Map();
+const LAST_SEEN_DEBOUNCE_MS = 60_000;
 
 function computeLiveTvState(row, now = Date.now()) {
   let remainingSeconds = Number(row.remaining_seconds || 0);
@@ -450,7 +453,11 @@ app.get('/api/tv/poll', (req, res) => {
   if (!row) return res.status(401).json({ error: 'Invalid or unpaired device token', unpaired: true });
 
   const now = Date.now();
-  db.prepare('UPDATE tvs SET is_online = 1, last_seen_at = ? WHERE id = ?').run(now, row.id);
+  const prevWrite = lastSeenWriteAt.get(row.id) || 0;
+  if (!row.is_online || now - prevWrite >= LAST_SEEN_DEBOUNCE_MS) {
+    lastSeenWriteAt.set(row.id, now);
+    db.prepare('UPDATE tvs SET is_online = 1, last_seen_at = ? WHERE id = ?').run(now, row.id);
+  }
   const state = computeLiveTvState({ ...row, is_online: 1, last_seen_at: now }, now);
   res.json(state);
 });
@@ -522,15 +529,27 @@ server.on('upgrade', async (request, socket, head) => {
               const now = Date.now();
               const isAwake = msg.isAwake !== undefined ? (msg.isAwake ? 1 : 0) : undefined;
               const enforcementMode = msg.enforcementMode ? String(msg.enforcementMode).slice(0, 32) : undefined;
-              db.prepare(`
-                UPDATE tvs
-                SET is_online = 1,
-                    is_awake = COALESCE(?, is_awake),
-                    enforcement_mode = COALESCE(?, enforcement_mode),
-                    last_seen_at = ?
-                WHERE id = ?
-              `).run(isAwake ?? null, enforcementMode ?? null, now, tv.id);
-              broadcastTvState(tv.id);
+              const prevWrite = lastSeenWriteAt.get(tv.id) || 0;
+              const stateChanged =
+                (isAwake !== undefined && isAwake !== ws.lastAwake) ||
+                (enforcementMode !== undefined && enforcementMode !== ws.lastMode);
+
+              if (stateChanged || now - prevWrite >= LAST_SEEN_DEBOUNCE_MS) {
+                if (isAwake !== undefined) ws.lastAwake = isAwake;
+                if (enforcementMode !== undefined) ws.lastMode = enforcementMode;
+                lastSeenWriteAt.set(tv.id, now);
+                db.prepare(`
+                  UPDATE tvs
+                  SET is_online = 1,
+                      is_awake = COALESCE(?, is_awake),
+                      enforcement_mode = COALESCE(?, enforcement_mode),
+                      last_seen_at = ?
+                  WHERE id = ?
+                `).run(isAwake ?? null, enforcementMode ?? null, now, tv.id);
+                if (stateChanged) {
+                  broadcastTvState(tv.id);
+                }
+              }
             }
           } catch {}
         });
@@ -625,6 +644,15 @@ setInterval(() => {
     }
   }
 }, 25000).unref();
+
+// Hourly cleanup of expired pairing codes and invites to keep SQLite compact
+setInterval(() => {
+  const now = Date.now();
+  try {
+    db.prepare('DELETE FROM pairing_codes WHERE expires_at < ?').run(now);
+    db.prepare('DELETE FROM household_invites WHERE expires_at < ?').run(now);
+  } catch {}
+}, 3_600_000).unref();
 
 if (process.env.NODE_ENV !== 'test') {
   server.listen(PORT, () => {
