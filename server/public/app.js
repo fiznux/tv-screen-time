@@ -148,6 +148,7 @@ async function openHousehold(slug) {
 
   el('dash-hh-name').textContent = activeHousehold.name;
   el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
+  updatePlanBadge(activeHousehold.plan);
   renderTvs();
   renderMembers(data.members || []);
   showView('view-dashboard');
@@ -559,6 +560,92 @@ async function openScreenshotModal(tvId) {
   await requestFreshScreenshot(tvId);
 }
 
+let pendingPlanSelection = null;
+
+function updatePlanBadge(plan) {
+  const btn = el('btn-upgrade-plan');
+  if (!btn) return;
+  if (plan === 'lifetime') btn.textContent = '👑 Lifetime';
+  else if (plan === 'pro') btn.textContent = '💎 Pro Plan';
+  else btn.textContent = '💎 Upgrade';
+}
+
+const PLAN_PRICES = {
+  pro_monthly: 'Rp 25.000 / mo',
+  pro_yearly: 'Rp 199.000 / yr',
+  lifetime: 'Rp 249.000 once'
+};
+
+function openCheckoutModal(planKey = 'pro_monthly') {
+  const select = el('checkout-plan-select');
+  if (select && PLAN_PRICES[planKey]) select.value = planKey;
+  el('checkout-total-amount').textContent = PLAN_PRICES[select?.value || 'pro_monthly'];
+  el('checkout-success-box')?.classList.add('hidden');
+  el('modal-checkout').classList.remove('hidden');
+}
+
+document.querySelectorAll('.toggle-btn[data-cycle]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn[data-cycle]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const yearly = btn.dataset.cycle === 'yearly';
+    el('price-pro-display').innerHTML = yearly ? 'Rp 199.000 <span>/ year</span>' : 'Rp 25.000 <span>/ month</span>';
+    el('price-pro-sub').textContent = yearly ? '~$19.99/yr (Save 33%) • All devices' : '~$2.99/mo • All devices in your home';
+    el('btn-landing-pro').dataset.selectPlan = yearly ? 'pro_yearly' : 'pro_monthly';
+  });
+});
+
+document.querySelectorAll('[data-select-plan]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const planKey = btn.dataset.selectPlan || 'pro_monthly';
+    if (!currentUser) {
+      pendingPlanSelection = planKey;
+      signInWithGoogle();
+      return;
+    }
+    openCheckoutModal(planKey);
+  });
+});
+
+el('btn-upgrade-plan')?.addEventListener('click', () => openCheckoutModal('pro_monthly'));
+
+el('checkout-plan-select')?.addEventListener('change', (e) => {
+  el('checkout-total-amount').textContent = PLAN_PRICES[e.target.value] || 'Rp 25.000';
+});
+
+el('form-checkout')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeHousehold) return;
+  const btn = el('btn-confirm-checkout');
+  const successBox = el('checkout-success-box');
+  const orig = btn.textContent;
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Connecting to Payment Gateway (Demo)...';
+    successBox.classList.add('hidden');
+    await new Promise((r) => setTimeout(r, 700));
+
+    const res = await api('/api/billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify({
+        householdSlug: activeHousehold.slug,
+        planKey: el('checkout-plan-select').value,
+        paymentMethod: el('checkout-method-select').value
+      })
+    });
+    activeHousehold.plan = res.plan;
+    updatePlanBadge(res.plan);
+    successBox.textContent = `✅ Demo payment successful! Order ${res.orderId} activated ${res.plan.toUpperCase()} on ${activeHousehold.name}.`;
+    successBox.classList.remove('hidden');
+    toast('Plan upgraded (Demo)!');
+  } catch (err) {
+    toast(err.message || 'Checkout failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
+
 getRedirectResult(auth).catch(() => {});
 
 onAuthStateChanged(auth, async (user) => {
@@ -580,6 +667,11 @@ onAuthStateChanged(auth, async (user) => {
   try {
     idToken = await user.getIdToken();
     await loadBootstrap();
+    if (pendingPlanSelection && activeHousehold) {
+      const plan = pendingPlanSelection;
+      pendingPlanSelection = null;
+      openCheckoutModal(plan);
+    }
   } catch (err) {
     toast(err.message || 'Failed to load dashboard');
     showView('view-signin');

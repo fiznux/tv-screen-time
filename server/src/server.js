@@ -129,7 +129,7 @@ app.get('/health', (_req, res) => {
 // ── Current user & households ──
 app.get('/api/me', requireAuth, (req, res) => {
   const households = db.prepare(`
-    SELECT h.id, h.slug, h.name, h.owner_uid, hm.role,
+    SELECT h.id, h.slug, h.name, h.owner_uid, h.plan, h.plan_expires_at, hm.role,
            (SELECT COUNT(*) FROM tvs t WHERE t.household_id = h.id) AS tv_count,
            (SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id) AS member_count
     FROM households h
@@ -654,6 +654,56 @@ app.post('/api/contact', async (req, res) => {
     id,
     forwarded: Boolean(forwarded),
     forwardTo: CONTACT_FORWARD_EMAIL
+  });
+});
+
+// ══════════════════════════════════════════════════════════════
+// 💳 Dummy Payment Gateway Checkout (ready for real gateway)
+// ══════════════════════════════════════════════════════════════
+const PLAN_CATALOG = {
+  pro_monthly: { plan: 'pro', cycle: 'monthly', amountIdr: 25000, durationMs: 30 * 24 * 60 * 60 * 1000 },
+  pro_yearly: { plan: 'pro', cycle: 'yearly', amountIdr: 199000, durationMs: 365 * 24 * 60 * 60 * 1000 },
+  lifetime: { plan: 'lifetime', cycle: 'once', amountIdr: 249000, durationMs: null }
+};
+
+app.post('/api/billing/checkout', requireAuth, (req, res) => {
+  const householdSlug = String(req.body?.householdSlug || '').trim();
+  const planKey = String(req.body?.planKey || '').trim();
+  const paymentMethod = String(req.body?.paymentMethod || 'qris').trim().slice(0, 40);
+
+  const spec = PLAN_CATALOG[planKey];
+  if (!spec) {
+    return res.status(400).json({ error: 'Invalid plan selected' });
+  }
+
+  const household = getUserHouseholdBySlug(householdSlug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found' });
+  }
+
+  const now = Date.now();
+  const orderId = generateId('ord_');
+  const expiresAt = spec.durationMs ? now + spec.durationMs : null;
+
+  runInTransaction(() => {
+    db.prepare(`
+      INSERT INTO billing_orders (id, household_id, uid, plan, cycle, payment_method, amount_idr, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'paid_demo', ?)
+    `).run(orderId, household.id, req.user.uid, spec.plan, spec.cycle, paymentMethod, spec.amountIdr, now);
+
+    db.prepare(`
+      UPDATE households SET plan = ?, plan_expires_at = ? WHERE id = ?
+    `).run(spec.plan, expiresAt, household.id);
+  });
+
+  res.status(201).json({
+    ok: true,
+    demo: true,
+    orderId,
+    plan: spec.plan,
+    cycle: spec.cycle,
+    amountIdr: spec.amountIdr,
+    expiresAt
   });
 });
 

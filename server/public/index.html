@@ -28,12 +28,14 @@
       <nav id="landing-nav" class="landing-nav hidden">
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#features" class="nav-link">Features</a>
+        <a href="#pricing" class="nav-link">Pricing</a>
         <a href="#contact" class="nav-link">Support</a>
         <button type="button" class="btn btn-wa-green btn-sm" data-google-signin>Sign in with Google</button>
       </nav>
 
       <div id="user-area" class="user-area hidden">
         <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
+        <button id="btn-upgrade-plan" class="btn btn-wa-green btn-sm" title="Plan & Billing">💎 Free Plan</button>
         <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
         <button id="btn-open-support" class="btn btn-ghost btn-sm" title="Need Help?">💬 Help</button>
         <button id="btn-signout" class="btn btn-ghost btn-sm" title="Sign Out">Sign Out</button>
@@ -210,6 +212,61 @@
             <div class="feat-icon">🛡️</div>
             <h3>Play-Store-Safe &amp; Full Modes</h3>
             <p>Supports both overlay lock enforcement and optional Accessibility Lock Guard so YouTube &amp; Netflix stay locked.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Pricing Section -->
+      <section id="pricing" class="wa-section">
+        <div class="wa-section-head">
+          <span class="wa-eyebrow">SIMPLE PRICING</span>
+          <h2>Start free, upgrade as your family grows</h2>
+          <p>No hardware required. Cancel anytime. Demo checkout active while payment gateway integration is finalized.</p>
+          <div class="billing-toggle" role="group" aria-label="Billing Cycle">
+            <button type="button" class="toggle-btn active" data-cycle="monthly">Monthly</button>
+            <button type="button" class="toggle-btn" data-cycle="yearly">Yearly <span class="save-badge">Save 33%</span></button>
+          </div>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="pricing-card">
+            <div class="plan-name">Free</div>
+            <div class="plan-price">Rp 0 <span>/ forever</span></div>
+            <p class="plan-sub">~$0 • Great for trying it out</p>
+            <ul class="plan-features">
+              <li>✓ 1 Family Household</li>
+              <li>✓ 1 Android TV or Phone</li>
+              <li>✓ Instant Timer, Pause &amp; Lock Now</li>
+              <li>✓ Reboot-proof lock screen</li>
+            </ul>
+            <button type="button" class="btn btn-ghost btn-block" data-google-signin>Start Free</button>
+          </article>
+
+          <article class="pricing-card featured">
+            <div class="plan-badge">Most Popular</div>
+            <div class="plan-name">Family Pro</div>
+            <div class="plan-price" id="price-pro-display">Rp 25.000 <span>/ month</span></div>
+            <p class="plan-sub" id="price-pro-sub">~$2.99/mo • All devices in your home</p>
+            <ul class="plan-features">
+              <li>✓ Unlimited Android TVs &amp; Phones</li>
+              <li>✓ Co-Parent Sharing (Invite Spouse)</li>
+              <li>✓ Live TV &amp; Phone Screenshots</li>
+              <li>✓ Priority Email Support</li>
+            </ul>
+            <button type="button" id="btn-landing-pro" class="btn btn-wa-green btn-block" data-select-plan="pro_monthly">Upgrade to Pro</button>
+          </article>
+
+          <article class="pricing-card">
+            <div class="plan-name">Lifetime Family</div>
+            <div class="plan-price">Rp 249.000 <span>/ one-time</span></div>
+            <p class="plan-sub">~$24.99 once • Pay once, use forever</p>
+            <ul class="plan-features">
+              <li>✓ Everything in Family Pro</li>
+              <li>✓ Unlimited TVs &amp; Phones forever</li>
+              <li>✓ No monthly or yearly renewal</li>
+              <li>✓ All future updates included</li>
+            </ul>
+            <button type="button" class="btn btn-primary btn-block" data-select-plan="lifetime">Get Lifetime</button>
           </article>
         </div>
       </section>
@@ -480,6 +537,54 @@
         <button id="btn-refresh-screenshot" type="button" class="btn btn-primary">📸 Refresh</button>
         <button id="btn-screenshot-lock" type="button" class="btn btn-danger">🔒 Lock TV</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Dummy Payment Gateway Checkout -->
+  <div id="modal-checkout" class="modal hidden">
+    <div class="modal-card modal-screenshot-card">
+      <div class="modal-head">
+        <div>
+          <h3>Upgrade Household Plan</h3>
+          <span class="muted" style="font-size:12px;">Sandbox Checkout • Payment Gateway Preview</span>
+        </div>
+        <button type="button" class="btn-close" data-close="modal-checkout">✕</button>
+      </div>
+
+      <div class="checkout-notice">
+        🧪 <strong>Dummy Payment Gateway:</strong> Real payment processing (QRIS / Virtual Account / Card) will be connected later. Completing this demo activates the plan on your household right away.
+      </div>
+
+      <form id="form-checkout" class="stack-form">
+        <label class="field">
+          <span>Select Plan</span>
+          <select id="checkout-plan-select" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
+            <option value="pro_monthly">Family Pro Monthly — Rp 25.000 / mo (~$2.99)</option>
+            <option value="pro_yearly">Family Pro Yearly — Rp 199.000 / yr (Save 33%)</option>
+            <option value="lifetime">Lifetime Family — Rp 249.000 one-time (~$24.99)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Payment Method (Demo)</span>
+          <select id="checkout-method-select" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
+            <option value="qris">QRIS (GoPay / OVO / DANA / ShopeePay)</option>
+            <option value="va_bca">Virtual Account (BCA / Mandiri / BNI)</option>
+            <option value="card">Credit / Debit Card (Visa / Mastercard)</option>
+          </select>
+        </label>
+
+        <div id="checkout-summary-box" class="checkout-summary">
+          <span>Total Due (Demo)</span>
+          <strong id="checkout-total-amount">Rp 25.000</strong>
+        </div>
+
+        <button type="submit" id="btn-confirm-checkout" class="btn btn-wa-green btn-block btn-lg">
+          Connect to Payment Gateway (Demo) →
+        </button>
+
+        <div id="checkout-success-box" class="contact-success hidden"></div>
+      </form>
     </div>
   </div>
 

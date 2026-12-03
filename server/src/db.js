@@ -39,6 +39,8 @@ db.exec(`
     slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     owner_uid TEXT NOT NULL,
+    plan TEXT NOT NULL DEFAULT 'free',
+    plan_expires_at INTEGER,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (owner_uid) REFERENCES users(uid)
   );
@@ -105,6 +107,19 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS billing_orders (
+    id TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    plan TEXT NOT NULL,
+    cycle TEXT NOT NULL,
+    payment_method TEXT NOT NULL,
+    amount_idr INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_tvs_household ON tvs(household_id);
   CREATE INDEX IF NOT EXISTS idx_tvs_active_timer ON tvs(is_locked, is_paused, timer_ends_at);
   CREATE INDEX IF NOT EXISTS idx_members_uid ON household_members(uid);
@@ -117,6 +132,8 @@ try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_data TEXT'); } catch {
 try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_at INTEGER'); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
+try { db.exec("ALTER TABLE households ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch {}
+try { db.exec("ALTER TABLE households ADD COLUMN plan_expires_at INTEGER"); } catch {}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');

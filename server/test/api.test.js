@@ -192,4 +192,21 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   });
   assert.equal(pairPhoneRes.status, 201);
   assert.equal(pairPhoneRes.data.tv.deviceType, 'phone');
+
+  // 14. Dummy payment gateway checkout upgrades household plan
+  const checkoutRes = await api('/api/billing/checkout', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      householdSlug: 'keluarga-harmoni',
+      planKey: 'pro_yearly',
+      paymentMethod: 'qris'
+    }
+  });
+  assert.equal(checkoutRes.status, 201);
+  assert.equal(checkoutRes.data.demo, true);
+  assert.equal(checkoutRes.data.plan, 'pro');
+
+  const hhAfter = await api('/api/households/keluarga-harmoni', { token: momToken });
+  assert.equal(hhAfter.data.household.plan, 'pro');
 });
