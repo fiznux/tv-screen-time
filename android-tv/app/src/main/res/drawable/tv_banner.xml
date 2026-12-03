@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Flat teal background -->
+    <path
+        android:fillColor="#008069"
+        android:pathData="M0,0 L320,0 L320,180 L0,180 Z" />
+
+    <!-- Centered flat TV + timer emblem -->
+    <group
+        android:scaleX="1.45"
+        android:scaleY="1.45"
+        android:translateX="81.7"
+        android:translateY="11.7">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M29.53,27.84 L78.47,27.84 A7.17,7.17 0 0,1 85.64,35.01 L85.64,63.71 A7.17,7.17 0 0,1 78.47,70.88 L29.53,70.88 A7.17,7.17 0 0,1 22.36,63.71 L22.36,35.01 A7.17,7.17 0 0,1 29.53,27.84 Z" />
+        <path
+            android:fillColor="#008069"
+            android:pathData="M31.22,32.91 L76.78,32.91 A3.80,3.80 0 0,1 80.58,36.71 L80.58,62.01 A3.80,3.80 0 0,1 76.78,65.81 L31.22,65.81 A3.80,3.80 0 0,1 27.42,62.01 L27.42,36.71 A3.80,3.80 0 0,1 31.22,32.91 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M49.78,70.45 L58.22,70.45 L58.22,75.94 L49.78,75.94 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39.45,75.09 L68.55,75.09 A2.32,2.32 0 0,1 70.87,77.41 A2.32,2.32 0 0,1 68.55,79.73 L39.45,79.73 A2.32,2.32 0 0,1 37.13,77.41 A2.32,2.32 0 0,1 39.45,75.09 Z" />
+        <path
+            android:fillColor="#25D366"
+            android:pathData="M54,37.97 A11.39,11.39 0 1,0 54,60.75 A11.39,11.39 0 1,0 54,37.97 Z" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M54,42.61 L54,49.36 L59.91,49.36"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.16" />
+    </group>
+</vector>

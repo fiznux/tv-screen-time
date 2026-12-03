@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Screen Time Control">
+  <rect width="512" height="512" rx="112" fill="#008069" />
+  <rect x="106" y="132" width="300" height="204" rx="34" fill="#FFFFFF" />
+  <rect x="130" y="156" width="252" height="156" rx="18" fill="#008069" />
+  <rect x="236" y="334" width="40" height="26" fill="#FFFFFF" />
+  <rect x="176" y="356" width="160" height="22" rx="11" fill="#FFFFFF" />
+  <circle cx="256" cy="234" r="54" fill="#25D366" />
+  <path d="M256 202 V234 H284" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
