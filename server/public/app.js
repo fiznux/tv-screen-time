@@ -279,7 +279,12 @@ function renderMembers(members, invites = []) {
         <strong>${escapeHtml(m.name || m.email)}</strong>
         <div class="muted" style="font-size:12px">${escapeHtml(m.email)}</div>
       </div>
-      <span class="pill">${escapeHtml(m.role)}</span>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span class="pill">${escapeHtml(m.role)}</span>
+        ${activeHousehold?.role === 'owner' && m.uid !== currentUser?.uid
+          ? `<button type="button" class="btn btn-ghost btn-sm" data-remove-member="${escapeHtml(m.uid)}" data-member-name="${escapeHtml(m.name || m.email)}" title="Remove member" style="min-height:28px; padding:2px 8px;">✕</button>`
+          : ''}
+      </div>
     </div>
   `).join('');
 
@@ -492,6 +497,26 @@ el('btn-new-household').addEventListener('click', () => {
   showView('view-create-household');
 });
 
+el('btn-leave-household')?.addEventListener('click', async () => {
+  if (!activeHousehold) return;
+  if (!confirm(`Leave "${activeHousehold.name}"?`)) return;
+  try {
+    await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/leave`, { method: 'POST' });
+    el('modal-family').classList.add('hidden');
+    if (ws) {
+      ws.close();
+      ws = null;
+    }
+    activeHousehold = null;
+    tvs = [];
+    window.history.replaceState({}, '', '/');
+    await loadBootstrap();
+    toast('Left household');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
 document.querySelectorAll('[data-close]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (btn.dataset.close === 'modal-add-tv') stopQrScanner();
@@ -675,6 +700,23 @@ el('form-invite').addEventListener('submit', async (e) => {
 });
 
 el('family-members-list')?.addEventListener('click', async (e) => {
+  const removeBtn = e.target.closest('[data-remove-member]');
+  if (removeBtn && activeHousehold) {
+    const uid = removeBtn.dataset.removeMember;
+    const name = removeBtn.dataset.memberName || 'this member';
+    if (!confirm(`Remove ${name} from "${activeHousehold.name}"?`)) return;
+    try {
+      await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/members/${encodeURIComponent(uid)}`, {
+        method: 'DELETE'
+      });
+      await openHousehold(activeHousehold.slug);
+      toast('Member removed');
+    } catch (err) {
+      toast(err.message);
+    }
+    return;
+  }
+
   const btn = e.target.closest('[data-revoke-invite]');
   if (!btn || !activeHousehold) return;
   try {

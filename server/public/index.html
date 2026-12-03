@@ -617,7 +617,10 @@
         </form>
 
         <hr class="divider" />
-        <button id="btn-new-household" type="button" class="btn btn-ghost btn-block">+ Create Another Household</button>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button id="btn-new-household" type="button" class="btn btn-ghost btn-block">+ Create Another Household</button>
+          <button id="btn-leave-household" type="button" class="btn btn-danger btn-block">Leave Current Household</button>
+        </div>
       </div>
     </div>
   </div>
@@ -788,6 +791,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203r"></script>
+  <script type="module" src="/app.js?v=20261203s"></script>
 </body>
 </html>

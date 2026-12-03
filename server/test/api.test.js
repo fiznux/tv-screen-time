@@ -258,4 +258,31 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
     headers: { 'x-device-token': statusRes.data.deviceToken }
   }).then((r) => r.json());
   assert.equal(pollPinRes.parentPin, '5678');
+
+  // 17. Host removes member, and member can re-join & leave household
+  const removeMomRes = await api('/api/households/keluarga-harmoni/members/uid-mom', {
+    method: 'DELETE',
+    token: dadToken
+  });
+  assert.equal(removeMomRes.status, 200);
+
+  const momMeAfterRemove = await api('/api/me', { token: momToken });
+  assert.equal(momMeAfterRemove.data.households.length, 0);
+
+  // Re-invite & Mom leaves on her own
+  const inv2 = await api('/api/households/keluarga-harmoni/invites', {
+    method: 'POST',
+    token: dadToken,
+    body: { email: 'mom@example.com' }
+  });
+  assert.equal(inv2.data.addedImmediately, true);
+
+  const leaveRes = await api('/api/households/keluarga-harmoni/leave', {
+    method: 'POST',
+    token: momToken
+  });
+  assert.equal(leaveRes.status, 200);
+
+  const momMeAfterLeave = await api('/api/me', { token: momToken });
+  assert.equal(momMeAfterLeave.data.households.length, 0);
 });

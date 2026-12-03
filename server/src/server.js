@@ -389,8 +389,46 @@ app.delete('/api/households/:slug/members/:uid', requireAuth, (req, res) => {
   if (req.params.uid === req.user.uid) {
     return res.status(400).json({ error: 'Owner cannot remove self' });
   }
-  db.prepare('DELETE FROM household_members WHERE household_id = ? AND uid = ?')
-    .run(household.id, req.params.uid);
+  const removedUser = db.prepare('SELECT email FROM users WHERE uid = ?').get(req.params.uid);
+  runInTransaction(() => {
+    db.prepare('DELETE FROM household_members WHERE household_id = ? AND uid = ?')
+      .run(household.id, req.params.uid);
+    if (removedUser?.email) {
+      db.prepare('DELETE FROM household_invites WHERE household_id = ? AND LOWER(invited_email) = LOWER(?)')
+        .run(household.id, removedUser.email);
+    }
+  });
+  res.json({ ok: true });
+});
+
+// ── Leave current household (member or owner) ──
+app.post('/api/households/:slug/leave', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found' });
+  }
+
+  runInTransaction(() => {
+    db.prepare('DELETE FROM household_members WHERE household_id = ? AND uid = ?')
+      .run(household.id, req.user.uid);
+    db.prepare('DELETE FROM household_invites WHERE household_id = ? AND LOWER(invited_email) = LOWER(?)')
+      .run(household.id, req.user.email);
+
+    if (household.role === 'owner') {
+      const nextOwner = db.prepare(`
+        SELECT uid FROM household_members WHERE household_id = ? ORDER BY joined_at ASC LIMIT 1
+      `).get(household.id);
+
+      if (nextOwner) {
+        db.prepare('UPDATE households SET owner_uid = ? WHERE id = ?').run(nextOwner.uid, household.id);
+        db.prepare("UPDATE household_members SET role = 'owner' WHERE household_id = ? AND uid = ?")
+          .run(household.id, nextOwner.uid);
+      } else {
+        db.prepare('DELETE FROM households WHERE id = ?').run(household.id);
+      }
+    }
+  });
+
   res.json({ ok: true });
 });
 
