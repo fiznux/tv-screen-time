@@ -8,6 +8,10 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-st-test-'));
 process.env.DATA_DIR = tmpDir;
 process.env.ALLOW_DEV_AUTH = 'true';
 process.env.NODE_ENV = 'test';
+delete process.env.RESEND_KEY;
+delete process.env.RESEND_API_KEY;
+delete process.env.SMTP_USER;
+delete process.env.GMAIL_USER;
 
 const { server } = await import('../src/server.js');
 

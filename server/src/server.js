@@ -918,6 +918,7 @@ app.post('/api/tv/ack', (req, res) => {
 const CONTACT_FORWARD_EMAIL = process.env.CONTACT_FORWARD_EMAIL || 'hafid.setiawan@gmail.com';
 
 async function forwardContactEmail({ email, message, id, topic = 'support' }) {
+  if (process.env.NODE_ENV === 'test') return false;
   const prefix = topic === 'data_deletion' ? '[tv.playz.id Data Deletion]' : '[tv.playz.id Support]';
   const subject = `${prefix} Message from ${email}`;
   const textBody = `New ${topic === 'data_deletion' ? 'data deletion' : 'support'} message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nTopic: ${topic}\nID: ${id}\n\nMessage:\n${message}\n`;
