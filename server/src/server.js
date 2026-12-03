@@ -29,6 +29,10 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss: https://*.googleapis.com https://*.firebaseio.com https://tv-easy-control.firebaseapp.com; frame-src 'self' https://accounts.google.com https://tv-easy-control.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  );
   next();
 });
 app.use(cors({
@@ -39,12 +43,23 @@ app.use(cors({
     return cb(null, false);
   }
 }));
-app.use(express.json({ limit: '4mb' }));
+app.use((req, res, next) => {
+  if (req.path === '/api/tv/screenshot') {
+    return express.json({ limit: '2mb' })(req, res, next);
+  }
+  return express.json({ limit: '256kb' })(req, res, next);
+});
 
-// Simple sliding-window rate limiter
+// Simple sliding-window rate limiter with bounded memory
 const rateBuckets = new Map();
 function checkRateLimit(bucketKey, maxHits, windowMs) {
   const now = Date.now();
+  if (rateBuckets.size > 10_000) {
+    for (const [k, v] of rateBuckets) {
+      if (now >= v.resetAt) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size > 10_000) rateBuckets.clear();
+  }
   const entry = rateBuckets.get(bucketKey);
   if (!entry || now >= entry.resetAt) {
     rateBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
@@ -306,10 +321,13 @@ app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
   });
 });
 
-// ── Public invite preview ──
+// ── Public invite preview (never expose invited_email to unauthenticated callers) ──
 app.get('/api/invites/:token', (req, res) => {
+  if (!checkRateLimit(`inv_preview:${getClientIp(req)}`, 30, 60_000)) {
+    return res.status(429).json({ error: 'Too many requests' });
+  }
   const row = db.prepare(`
-    SELECT i.token, i.invited_email, i.expires_at, h.name AS household_name, h.slug AS household_slug
+    SELECT i.token, i.expires_at, h.name AS household_name, h.slug AS household_slug
     FROM household_invites i
     JOIN households h ON h.id = i.household_id
     WHERE i.token = ?
@@ -334,12 +352,40 @@ app.post('/api/invites/:token/accept', requireAuth, (req, res) => {
     return res.status(404).json({ error: 'Invite link is invalid or expired' });
   }
 
+  if (row.invited_email && row.invited_email.toLowerCase() !== req.user.email.toLowerCase()) {
+    return res.status(403).json({ error: 'This invite was issued for a different email address' });
+  }
+
   db.prepare(`
     INSERT OR IGNORE INTO household_members (household_id, uid, email, role, joined_at)
     VALUES (?, ?, ?, 'member', ?)
   `).run(row.household_id, req.user.uid, req.user.email, Date.now());
 
   res.json({ ok: true, slug: row.slug, name: row.name });
+});
+
+// ── Owner-only: revoke invite or remove member ──
+app.delete('/api/households/:slug/invites/:token', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household || household.role !== 'owner') {
+    return res.status(403).json({ error: 'Only household owner can revoke invites' });
+  }
+  db.prepare('DELETE FROM household_invites WHERE token = ? AND household_id = ?')
+    .run(req.params.token, household.id);
+  res.json({ ok: true });
+});
+
+app.delete('/api/households/:slug/members/:uid', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household || household.role !== 'owner') {
+    return res.status(403).json({ error: 'Only household owner can remove members' });
+  }
+  if (req.params.uid === req.user.uid) {
+    return res.status(400).json({ error: 'Owner cannot remove self' });
+  }
+  db.prepare('DELETE FROM household_members WHERE household_id = ? AND uid = ?')
+    .run(household.id, req.params.uid);
+  res.json({ ok: true });
 });
 
 // ── Pair a TV using its 6-digit code ──
@@ -537,7 +583,7 @@ app.get('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
 function getTvByDeviceToken(req) {
   const authHeader = req.headers.authorization || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const token = req.headers['x-device-token'] || bearer || req.query.deviceToken || '';
+  const token = req.headers['x-device-token'] || bearer || '';
   if (!token) return null;
   return db.prepare('SELECT * FROM tvs WHERE device_token = ?').get(String(token));
 }
@@ -584,7 +630,9 @@ app.get('/api/tv/pair/status', (req, res) => {
   if (!row || row.expires_at < Date.now()) {
     return res.status(404).json({ expired: true, paired: false });
   }
-  if (!row.pair_secret || row.pair_secret !== secret) {
+  const secretBuf = Buffer.from(secret);
+  const expectedBuf = Buffer.from(row.pair_secret || '');
+  if (!row.pair_secret || secretBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(secretBuf, expectedBuf)) {
     return res.status(403).json({ error: 'Invalid pairing secret' });
   }
 
@@ -634,7 +682,9 @@ app.post('/api/tv/screenshot', (req, res) => {
   pendingScreenshots.delete(row.id);
 
   const isValidRasterImage = Boolean(
-    imageDataUrl && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl)
+    imageDataUrl &&
+    imageDataUrl.length <= 1_500_000 &&
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl)
   );
   if (isValidRasterImage) {
     db.prepare(`
@@ -844,7 +894,12 @@ app.get('*', (req, res, next) => {
 // 🔌 WebSocket Server (/ws/tv and /ws/client)
 // ══════════════════════════════════════════════════════════════
 const server = http.createServer(app);
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+
+function isAllowedWsOrigin(origin) {
+  if (!origin) return true;
+  return origin === PUBLIC_BASE_URL || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
+}
 
 server.on('upgrade', async (request, socket, head) => {
   try {
@@ -920,6 +975,11 @@ server.on('upgrade', async (request, socket, head) => {
     }
 
     if (url.pathname === '/ws/client') {
+      if (!isAllowedWsOrigin(request.headers.origin)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       const token = url.searchParams.get('token') || '';
       const slug = url.searchParams.get('household') || '';
       const user = await verifyFirebaseToken(token);

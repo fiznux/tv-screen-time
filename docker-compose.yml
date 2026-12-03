@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: tv-screen-time-server
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       - PORT=8080
       - DATA_DIR=/app/data

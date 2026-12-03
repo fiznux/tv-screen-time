@@ -62,6 +62,18 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(inv.status, 201);
   assert.ok(inv.data.token);
 
+  // 2b. Public invite preview must NOT leak invited_email; stranger cannot accept email-restricted invite
+  const invPreview = await api(`/api/invites/${inv.data.token}`);
+  assert.equal(invPreview.status, 200);
+  assert.equal(invPreview.data.invited_email, undefined);
+
+  const strangerToken = 'dev:uid-stranger:stranger@example.com:Stranger';
+  const strangerAcc = await api(`/api/invites/${inv.data.token}/accept`, {
+    method: 'POST',
+    token: strangerToken
+  });
+  assert.equal(strangerAcc.status, 403);
+
   // 3. Mom accepts invite
   const acc = await api(`/api/invites/${inv.data.token}/accept`, {
     method: 'POST',
