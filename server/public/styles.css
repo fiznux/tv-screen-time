@@ -1303,9 +1303,32 @@ textarea:focus {
   }
   .topbar {
     top: 8px;
-    padding: 8px 10px;
+    padding: 10px 12px;
     margin-bottom: 16px;
-    gap: 8px;
+    gap: 10px;
+  }
+  body:not(.is-landing) .topbar {
+    border-radius: 20px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body:not(.is-landing) .user-area {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: stretch;
+  }
+  body:not(.is-landing) .user-area .household-select {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  body:not(.is-landing) .user-area .btn-sm {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 12px;
+    min-height: 38px;
+    white-space: nowrap;
   }
   .brand {
     flex: 1;
@@ -1317,7 +1340,7 @@ textarea:focus {
     font-size: 16px;
   }
   .brand-title {
-    font-size: 13.5px;
+    font-size: 14px;
   }
   .brand-sub {
     font-size: 11px;
@@ -1331,8 +1354,15 @@ textarea:focus {
     flex-direction: column;
     align-items: stretch;
   }
+  .dash-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
   .dash-actions .btn {
     width: 100%;
+    padding: 10px 12px;
+    font-size: 13px;
   }
   .tv-grid {
     grid-template-columns: 1fr;
