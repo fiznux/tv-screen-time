@@ -10,6 +10,7 @@ import {
   db,
   runInTransaction,
   generateId,
+  generateRandomPin,
   generateDeviceToken,
   generateInviteToken,
   generateSixDigitCode,
@@ -118,7 +119,7 @@ function computeLiveTvState(row, now = Date.now()) {
     dailyLimitMinutes: row.daily_limit_minutes || null,
     dailyResetHour: row.daily_reset_hour ?? 6,
     tzOffsetMinutes: row.tz_offset_minutes ?? 420,
-    parentPin: hh?.parent_pin || '1234',
+    parentPin: hh?.parent_pin || '',
     serverTime: now
   };
 }
@@ -244,13 +245,14 @@ app.post('/api/households', requireAuth, (req, res) => {
   }
 
   const id = generateId('hh_');
+  const parentPin = generateRandomPin();
   const now = Date.now();
 
   runInTransaction(() => {
     db.prepare(`
-      INSERT INTO households (id, slug, name, owner_uid, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(id, slug, name, req.user.uid, now);
+      INSERT INTO households (id, slug, name, owner_uid, parent_pin, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, slug, name, req.user.uid, parentPin, now);
 
     db.prepare(`
       INSERT INTO household_members (household_id, uid, email, role, joined_at)
@@ -443,6 +445,9 @@ app.post('/api/households/:slug/pin', requireAuth, (req, res) => {
   const pin = String(req.body?.pin || '').replace(/\D/g, '');
   if (pin.length !== 4) {
     return res.status(400).json({ error: 'PIN must be exactly 4 digits' });
+  }
+  if (/^(\d)\1{3}$/.test(pin) || pin === '1234' || pin === '4321') {
+    return res.status(400).json({ error: 'Choose a stronger 4-digit PIN (avoid 1234, 4321, or repeated digits)' });
   }
   db.prepare('UPDATE households SET parent_pin = ? WHERE id = ?').run(pin, household.id);
   const tvs = db.prepare('SELECT id FROM tvs WHERE household_id = ?').all(household.id);

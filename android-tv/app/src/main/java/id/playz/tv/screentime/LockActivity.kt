@@ -72,7 +72,9 @@ class LockActivity : AppCompatActivity() {
             .setPositiveButton("Unlock") { _, _ ->
                 val entered = input.text?.toString()?.trim() ?: ""
                 val state = store.loadState()
-                if (entered == state.parentPin) {
+                if (state.parentPin.length != 4) {
+                    Toast.makeText(this, "Offline PIN not synced yet — unlock from tv.playz.id", Toast.LENGTH_SHORT).show()
+                } else if (entered == state.parentPin) {
                     store.saveState(state.copy(isLocked = false, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L))
                     LockOverlayManager(this).hideLock()
                     finish()

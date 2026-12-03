@@ -205,7 +205,7 @@ async function openHousehold(slug) {
   el('dash-hh-name').textContent = activeHousehold.name;
   el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
   if (el('input-parent-pin')) {
-    el('input-parent-pin').value = activeHousehold.parent_pin || '1234';
+    el('input-parent-pin').value = activeHousehold.parent_pin || '';
   }
   updatePlanBadge(activeHousehold.plan);
   renderTvs();

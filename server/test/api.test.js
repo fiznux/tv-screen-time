@@ -250,7 +250,17 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(schedOffRes.status, 200);
   assert.equal(schedOffRes.data.tv.dailyLimitMinutes, null);
 
-  // 16. Update 4-digit Offline Emergency Parent PIN
+  // 16. Verify random default PIN (never 1234), reject weak PINs, and update 4-digit PIN
+  assert.match(String(hhAfter.data.household.parent_pin), /^\d{4}$/);
+  assert.notEqual(hhAfter.data.household.parent_pin, '1234');
+
+  const weakPinRes = await api('/api/households/keluarga-harmoni/pin', {
+    method: 'POST',
+    token: dadToken,
+    body: { pin: '1234' }
+  });
+  assert.equal(weakPinRes.status, 400);
+
   const pinRes = await api('/api/households/keluarga-harmoni/pin', {
     method: 'POST',
     token: dadToken,

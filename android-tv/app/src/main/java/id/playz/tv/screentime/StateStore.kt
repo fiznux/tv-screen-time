@@ -9,7 +9,7 @@ data class TvLockState(
     val remainingSeconds: Int = 0,
     val timerEndsAt: Long = 0L,
     val tvName: String = "Living Room TV",
-    val parentPin: String = "1234"
+    val parentPin: String = ""
 )
 
 class StateStore(context: Context) {
@@ -41,7 +41,7 @@ class StateStore(context: Context) {
         val savedRem = prefs.getInt("remaining_seconds", 0)
         val endsAt = prefs.getLong("timer_ends_at", 0L)
         val tvName = prefs.getString("tv_name", "Living Room TV") ?: "Living Room TV"
-        val parentPin = prefs.getString("parent_pin", "1234") ?: "1234"
+        val parentPin = prefs.getString("parent_pin", "") ?: ""
 
         if (!isLocked && !isPaused && endsAt > 0L) {
             val now = System.currentTimeMillis()

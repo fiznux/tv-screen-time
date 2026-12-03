@@ -41,7 +41,7 @@ db.exec(`
     owner_uid TEXT NOT NULL,
     plan TEXT NOT NULL DEFAULT 'free',
     plan_expires_at INTEGER,
-    parent_pin TEXT DEFAULT '1234',
+    parent_pin TEXT,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (owner_uid) REFERENCES users(uid)
   );
@@ -140,12 +140,26 @@ try { db.exec("ALTER TABLE tvs ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN device_type TEXT NOT NULL DEFAULT 'tv'"); } catch {}
 try { db.exec("ALTER TABLE households ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch {}
 try { db.exec("ALTER TABLE households ADD COLUMN plan_expires_at INTEGER"); } catch {}
-try { db.exec("ALTER TABLE households ADD COLUMN parent_pin TEXT DEFAULT '1234'"); } catch {}
+try { db.exec("ALTER TABLE households ADD COLUMN parent_pin TEXT"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_limit_minutes INTEGER"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN pair_secret TEXT"); } catch {}
+
+export function generateRandomPin() {
+  const weak = new Set(['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321']);
+  while (true) {
+    const pin = String(crypto.randomInt(1000, 10000));
+    if (!weak.has(pin)) return pin;
+  }
+}
+
+// Upgrade any legacy households that still have NULL/empty or insecure default '1234' PIN
+const insecureHouseholds = db.prepare("SELECT id FROM households WHERE parent_pin IS NULL OR parent_pin = '' OR parent_pin = '1234'").all();
+for (const hh of insecureHouseholds) {
+  db.prepare('UPDATE households SET parent_pin = ? WHERE id = ?').run(generateRandomPin(), hh.id);
+}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');
