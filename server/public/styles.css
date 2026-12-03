@@ -57,23 +57,23 @@ body.is-landing {
 
 .topbar {
   position: sticky;
-  top: 10px;
+  top: 0;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.92);
+  gap: 12px;
+  padding: 12px 18px;
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  margin-bottom: 20px;
+  border-radius: 0 0 22px 22px;
+  margin: -12px 0 20px;
   box-shadow: 0 6px 20px rgba(17, 27, 33, 0.06);
 }
 
 body.is-landing .topbar {
-  background: rgba(252, 245, 235, 0.94);
+  background: rgba(252, 245, 235, 0.97);
 }
 
 .brand {
@@ -1695,9 +1695,13 @@ textarea:focus {
     padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
   }
   .topbar {
-    top: 8px;
+    top: 0;
     padding: 10px 12px;
-    margin-bottom: 16px;
+    margin: -10px -12px 16px;
+    border-radius: 0 0 18px 18px;
+    border-top: none;
+    border-left: none;
+    border-right: none;
     gap: 10px;
   }
   body:not(.is-landing) .topbar {
