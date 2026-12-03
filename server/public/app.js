@@ -100,6 +100,18 @@ function toast(msg, ms = 2600) {
   t._timer = setTimeout(() => t.classList.add('hidden'), ms);
 }
 
+function setFeedback(id, msg = '', type = 'error') {
+  const box = el(id);
+  if (!box) return;
+  if (!msg) {
+    box.textContent = '';
+    box.className = 'inline-feedback hidden';
+    return;
+  }
+  box.textContent = msg;
+  box.className = `inline-feedback ${type === 'success' ? 'is-success' : 'is-error'}`;
+}
+
 function formatDuration(secs) {
   const s = Math.max(0, Math.floor(secs));
   const h = Math.floor(s / 3600);
@@ -507,9 +519,10 @@ el('btn-delete-account')?.addEventListener('click', () => {
 
 el('form-delete-account')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  setFeedback('delete-account-feedback', '');
   const typed = String(el('input-delete-confirm')?.value || '').trim().toUpperCase();
   if (typed !== 'DELETE') {
-    toast('Type DELETE to confirm');
+    setFeedback('delete-account-feedback', 'Type DELETE in all caps to confirm.', 'error');
     return;
   }
   const btn = el('btn-confirm-delete-account');
@@ -529,7 +542,7 @@ el('form-delete-account')?.addEventListener('submit', async (e) => {
     await signOut(auth);
     toast('Account and personal data deleted.');
   } catch (err) {
-    toast(err.message || 'Failed to delete account');
+    setFeedback('delete-account-feedback', err.message || 'Failed to delete account', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = orig;
@@ -542,13 +555,14 @@ el('household-select').addEventListener('change', (e) => {
 });
 
 el('btn-recheck-invites')?.addEventListener('click', async () => {
+  setFeedback('join-invite-feedback', '');
   try {
     await loadBootstrap();
     if (households.length === 0) {
-      toast('No pending invite found for your email yet.');
+      setFeedback('join-invite-feedback', 'No pending email invite found for your Google email yet.', 'error');
     }
   } catch (err) {
-    toast(err.message || 'Failed to check invites');
+    setFeedback('join-invite-feedback', err.message || 'Failed to check invites', 'error');
   }
 });
 
@@ -575,6 +589,7 @@ el('input-hh-slug')?.addEventListener('input', (e) => {
 
 el('form-create-household').addEventListener('submit', async (e) => {
   e.preventDefault();
+  setFeedback('create-hh-feedback', '');
   try {
     const name = el('input-hh-name').value.trim();
     const slug = el('input-hh-slug').value.trim();
@@ -588,7 +603,7 @@ el('form-create-household').addEventListener('submit', async (e) => {
     await openHousehold(created.slug);
     toast('Household created!');
   } catch (err) {
-    toast(err.message);
+    setFeedback('create-hh-feedback', err.message || 'Failed to create household', 'error');
   }
 });
 
@@ -605,6 +620,7 @@ document.querySelectorAll('.setup-tab[data-onboarding-tab]').forEach((tab) => {
 
 el('form-join-pin')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  setFeedback('join-pin-feedback', '');
   try {
     const slug = el('input-join-slug').value.trim();
     const pin = el('input-join-pin').value.replace(/\D/g, '').slice(0, 4);
@@ -614,30 +630,31 @@ el('form-join-pin')?.addEventListener('submit', async (e) => {
     });
     trackEvent('household_joined', { method: 'pin' });
     el('input-join-pin').value = '';
+    setFeedback('join-pin-feedback', `✓ Joined ${res.name}!`, 'success');
     await loadBootstrap();
-    toast(`Joined ${res.name}!`);
   } catch (err) {
-    toast(err.message || 'Failed to join household');
+    setFeedback('join-pin-feedback', err.message || 'Failed to join household', 'error');
   }
 });
 
 el('form-join-invite')?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  setFeedback('join-invite-feedback', '');
   try {
     const raw = el('input-join-invite').value.trim();
     const match = raw.match(/inv_[A-Za-z0-9_-]+/);
     const token = match ? match[0] : raw.replace(/^.*\/invite\//, '').split(/[?#]/)[0].trim();
     if (!token) {
-      toast('Enter a valid invite link or token');
+      setFeedback('join-invite-feedback', 'Enter a valid invite link or token.', 'error');
       return;
     }
     const res = await api(`/api/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' });
     trackEvent('household_joined', { method: 'invite_link' });
     el('input-join-invite').value = '';
+    setFeedback('join-invite-feedback', `✓ Joined ${res.name}!`, 'success');
     await loadBootstrap();
-    toast(`Joined ${res.name}!`);
   } catch (err) {
-    toast(err.message || 'Invalid or expired invite');
+    setFeedback('join-invite-feedback', err.message || 'Invalid or expired invite', 'error');
   }
 });
 
@@ -963,6 +980,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
 
 el('form-invite').addEventListener('submit', async (e) => {
   e.preventDefault();
+  setFeedback('invite-feedback', '');
   try {
     const email = el('input-invite-email').value.trim();
     const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/invites`, {
@@ -983,9 +1001,8 @@ el('form-invite').addEventListener('submit', async (e) => {
       added_immediately: Boolean(res.addedImmediately)
     });
     await openHousehold(activeHousehold.slug);
-    toast(res.addedImmediately ? 'Partner added!' : 'Partner invited!');
   } catch (err) {
-    toast(err.message);
+    setFeedback('invite-feedback', err.message || 'Failed to invite partner', 'error');
   }
 });
 
@@ -1023,7 +1040,10 @@ el('family-members-list')?.addEventListener('click', async (e) => {
 el('btn-copy-invite').addEventListener('click', async () => {
   await navigator.clipboard.writeText(el('invite-url-output').value);
   trackEvent('invite_link_copied');
-  toast('Invite link copied!');
+  const btn = el('btn-copy-invite');
+  const orig = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => { btn.textContent = orig; }, 1400);
 });
 
 el('btn-share-invite')?.addEventListener('click', async () => {
@@ -1141,6 +1161,7 @@ el('modal-device-actions')?.addEventListener('click', (e) => {
 el('form-custom-timer').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!customTimerTvId) return;
+  setFeedback('custom-timer-feedback', '');
   try {
     const minutes = Number(el('input-custom-minutes').value || 30);
     const res = await api(`/api/tvs/${encodeURIComponent(customTimerTvId)}/control`, {
@@ -1152,7 +1173,7 @@ el('form-custom-timer').addEventListener('submit', async (e) => {
     el('modal-custom-timer').classList.add('hidden');
     renderTvs();
   } catch (err) {
-    toast(err.message);
+    setFeedback('custom-timer-feedback', err.message || 'Failed to start timer', 'error');
   }
 });
 
@@ -1260,6 +1281,7 @@ function openRenameModal(tvId) {
 el('form-rename')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!activeRenameTvId) return;
+  setFeedback('rename-feedback', '');
   try {
     const name = el('input-rename-device').value.trim();
     const res = await api(`/api/tvs/${encodeURIComponent(activeRenameTvId)}/control`, {
@@ -1268,18 +1290,21 @@ el('form-rename')?.addEventListener('submit', async (e) => {
     });
     const idx = tvs.findIndex((t) => t.id === activeRenameTvId);
     if (idx >= 0) tvs[idx] = res.tv;
-    el('modal-rename').classList.add('hidden');
     trackEvent('device_renamed');
+    setFeedback('rename-feedback', `✓ Renamed to "${name}"`, 'success');
+    await new Promise((r) => setTimeout(r, 400));
+    el('modal-rename').classList.add('hidden');
+    setFeedback('rename-feedback', '');
     renderTvs();
-    toast('Device renamed!');
   } catch (err) {
-    toast(err.message);
+    setFeedback('rename-feedback', err.message || 'Failed to rename device', 'error');
   }
 });
 
 el('form-parent-pin')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!activeHousehold) return;
+  setFeedback('pin-feedback', '');
   try {
     const pin = el('input-parent-pin').value.replace(/\D/g, '').slice(0, 4);
     const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/pin`, {
@@ -1288,9 +1313,9 @@ el('form-parent-pin')?.addEventListener('submit', async (e) => {
     });
     activeHousehold.parent_pin = res.parentPin;
     trackEvent('pin_updated');
-    toast(`Emergency PIN saved (${res.parentPin})!`);
+    setFeedback('pin-feedback', `✓ Emergency PIN saved (${res.parentPin}) & pushed to online devices.`, 'success');
   } catch (err) {
-    toast(err.message);
+    setFeedback('pin-feedback', err.message || 'Failed to save PIN', 'error');
   }
 });
 
@@ -1298,6 +1323,7 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
   if (!activeHousehold) return;
   const btn = el('btn-sync-pin');
   const orig = btn.textContent;
+  setFeedback('pin-feedback', '');
   try {
     btn.disabled = true;
     btn.textContent = 'Syncing…';
@@ -1308,9 +1334,9 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
       online_count: res.pushedOnlineCount,
       total_devices: res.totalDevices
     });
-    toast(`Synced to ${res.pushedOnlineCount}/${res.totalDevices} online device(s)`);
+    setFeedback('pin-feedback', `✓ Synced to ${res.pushedOnlineCount}/${res.totalDevices} online device(s).`, 'success');
   } catch (err) {
-    toast(err.message || 'Sync failed');
+    setFeedback('pin-feedback', err.message || 'Sync failed', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = orig;
@@ -1331,6 +1357,7 @@ function openScheduleModal(tvId) {
 el('form-schedule')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!activeScheduleTvId) return;
+  setFeedback('schedule-feedback', '');
   try {
     const dailyLimitMinutes = Number(el('input-schedule-minutes').value || 60);
     const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
@@ -1341,17 +1368,20 @@ el('form-schedule')?.addEventListener('submit', async (e) => {
     });
     const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
     if (idx >= 0) tvs[idx] = res.tv;
-    el('modal-schedule').classList.add('hidden');
     trackEvent('tv_control_action', { control_action: 'schedule_saved', minutes: dailyLimitMinutes });
+    setFeedback('schedule-feedback', `✓ Daily schedule saved (${dailyLimitMinutes}m/day)!`, 'success');
+    await new Promise((r) => setTimeout(r, 400));
+    el('modal-schedule').classList.add('hidden');
+    setFeedback('schedule-feedback', '');
     renderTvs();
-    toast(`Daily schedule saved (${dailyLimitMinutes}m/day)!`);
   } catch (err) {
-    toast(err.message);
+    setFeedback('schedule-feedback', err.message || 'Failed to save schedule', 'error');
   }
 });
 
 el('btn-disable-schedule')?.addEventListener('click', async () => {
   if (!activeScheduleTvId) return;
+  setFeedback('schedule-feedback', '');
   try {
     const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
       method: 'POST',
@@ -1359,12 +1389,14 @@ el('btn-disable-schedule')?.addEventListener('click', async () => {
     });
     const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
     if (idx >= 0) tvs[idx] = res.tv;
-    el('modal-schedule').classList.add('hidden');
     trackEvent('tv_control_action', { control_action: 'schedule_disabled' });
+    setFeedback('schedule-feedback', '✓ Daily schedule turned off.', 'success');
+    await new Promise((r) => setTimeout(r, 400));
+    el('modal-schedule').classList.add('hidden');
+    setFeedback('schedule-feedback', '');
     renderTvs();
-    toast('Daily schedule turned off');
   } catch (err) {
-    toast(err.message);
+    setFeedback('schedule-feedback', err.message || 'Failed to turn off schedule', 'error');
   }
 });
 
@@ -1427,6 +1459,7 @@ el('form-checkout')?.addEventListener('submit', async (e) => {
     btn.disabled = true;
     btn.textContent = 'Connecting to Payment Gateway (Demo)...';
     successBox.classList.add('hidden');
+    setFeedback('checkout-feedback', '');
     await new Promise((r) => setTimeout(r, 700));
 
     const res = await api('/api/billing/checkout', {
@@ -1449,9 +1482,8 @@ el('form-checkout')?.addEventListener('submit', async (e) => {
     });
     successBox.textContent = `✅ Demo payment successful! Order ${res.orderId} activated ${res.plan.toUpperCase()} on ${activeHousehold.name}.`;
     successBox.classList.remove('hidden');
-    toast('Plan upgraded (Demo)!');
   } catch (err) {
-    toast(err.message || 'Checkout failed');
+    setFeedback('checkout-feedback', err.message || 'Checkout failed', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = orig;

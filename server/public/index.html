@@ -572,6 +572,7 @@
             <input id="input-hh-slug" type="text" placeholder="smith-family" maxlength="36" />
           </div>
         </label>
+        <div id="create-hh-feedback" class="inline-feedback hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block">Create Household</button>
       </form>
 
@@ -588,6 +589,7 @@
             <span>4-Digit Safety PIN (ask household owner)</span>
             <input id="input-join-pin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••" required class="pin-input" />
           </label>
+          <div id="join-pin-feedback" class="inline-feedback hidden" role="alert"></div>
           <button type="submit" class="btn btn-primary btn-block">Join with Slug &amp; PIN</button>
         </form>
 
@@ -598,6 +600,7 @@
             <span>Paste Invite Link or Code</span>
             <input id="input-join-invite" type="text" placeholder="https://tv.playz.id/invite/inv_..." required />
           </label>
+          <div id="join-invite-feedback" class="inline-feedback hidden" role="alert"></div>
           <button type="submit" class="btn btn-ghost btn-block">Join via Invite Link</button>
         </form>
 
@@ -702,6 +705,7 @@
           <span>Type <strong>DELETE</strong> to confirm</span>
           <input id="input-delete-confirm" type="text" placeholder="DELETE" autocomplete="off" required />
         </label>
+        <div id="delete-account-feedback" class="inline-feedback hidden" role="alert"></div>
         <button id="btn-confirm-delete-account" type="submit" class="btn btn-danger btn-block">Permanently Delete My Account</button>
       </form>
     </div>
@@ -922,6 +926,7 @@
           <p class="muted" style="margin:-6px 0 0; font-size:12px;">
             Only this verified Google email can join. Once they open <strong>tv.playz.id</strong> and sign in with Google, they are added automatically.
           </p>
+          <div id="invite-feedback" class="inline-feedback hidden" role="alert"></div>
         </form>
 
         <div id="invite-result-box" class="hidden" style="margin-top:12px;">
@@ -944,6 +949,7 @@
             </div>
           </label>
           <p class="muted" style="margin:-6px 0 0; font-size:12px;">Use this PIN directly on the TV or phone lock screen if home Wi-Fi is down.</p>
+          <div id="pin-feedback" class="inline-feedback hidden" role="alert"></div>
           <button type="button" id="btn-sync-pin" class="btn btn-ghost btn-block" style="margin-top:8px;">Sync PIN &amp; State to Devices Now</button>
         </form>
 
@@ -968,6 +974,7 @@
           <span>New Device Name</span>
           <input id="input-rename-device" type="text" placeholder="e.g. Living Room TV" required maxlength="50" />
         </label>
+        <div id="rename-feedback" class="inline-feedback hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block">Save Name</button>
       </form>
     </div>
@@ -985,6 +992,7 @@
           <span>Minutes (1 - 720)</span>
           <input id="input-custom-minutes" type="number" min="1" max="720" value="45" required />
         </label>
+        <div id="custom-timer-feedback" class="inline-feedback hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block">Start Timer</button>
       </form>
     </div>
@@ -1017,6 +1025,7 @@
             <option value="15">03:00 PM</option>
           </select>
         </label>
+        <div id="schedule-feedback" class="inline-feedback hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block">Save Daily Schedule</button>
         <button type="button" id="btn-disable-schedule" class="btn btn-ghost btn-block">Turn Off Daily Schedule</button>
       </form>
@@ -1120,6 +1129,7 @@
           Connect to Payment Gateway (Demo) →
         </button>
 
+        <div id="checkout-feedback" class="inline-feedback hidden" role="alert"></div>
         <div id="checkout-success-box" class="contact-success hidden"></div>
       </form>
     </div>
@@ -1137,6 +1147,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203al"></script>
+  <script type="module" src="/app.js?v=20261203am"></script>
 </body>
 </html>
