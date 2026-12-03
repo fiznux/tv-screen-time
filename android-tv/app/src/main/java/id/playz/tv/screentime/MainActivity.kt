@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -55,6 +56,10 @@ class MainActivity : AppCompatActivity() {
             showOverlayDisclosureAndRequest()
         }
 
+        findViewById<Button>(R.id.btnScreenshotPermission).setOnClickListener {
+            showScreenshotDisclosureAndRequest()
+        }
+
         val btnA11y = findViewById<Button>(R.id.btnAccessibilityPermission)
         if (BuildConfig.ENABLE_ACCESSIBILITY_SERVICE) {
             btnA11y.visibility = View.VISIBLE
@@ -89,6 +94,41 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Grant Display Over Apps"
         }
+        val shotBtn = findViewById<Button>(R.id.btnScreenshotPermission)
+        shotBtn.text = if (ScreenCaptureManager.hasProjection() || ScreenCaptureManager.accessibilityCaptureProvider != null) {
+            "TV Screenshot: Enabled"
+        } else {
+            "Enable TV Screenshot"
+        }
+    }
+
+    private fun showScreenshotDisclosureAndRequest() {
+        AlertDialog.Builder(this)
+            .setTitle("Allow Parent TV Screenshot")
+            .setMessage(
+                "Screen Time Control only captures a single frame when a parent explicitly taps the Screenshot button in their household dashboard at tv.playz.id."
+            )
+            .setPositiveButton("Continue") { _, _ ->
+                val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                @Suppress("DEPRECATION")
+                startActivityForResult(mgr.createScreenCaptureIntent(), REQ_MEDIA_PROJECTION)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_MEDIA_PROJECTION && resultCode == RESULT_OK && data != null) {
+            startScreenTimeService()
+            ScreenCaptureManager.setMediaProjection(this, resultCode, data)
+            refreshPermissionButtons()
+        }
+    }
+
+    companion object {
+        private const val REQ_MEDIA_PROJECTION = 2001
     }
 
     private fun showOverlayDisclosureAndRequest() {

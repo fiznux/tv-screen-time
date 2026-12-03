@@ -66,7 +66,7 @@ class TvApiClient {
         }
     }
 
-    fun pollState(deviceToken: String): TvLockState? {
+    fun pollState(deviceToken: String): Pair<TvLockState, String?>? {
         val req = Request.Builder()
             .url("${BuildConfig.SERVER_BASE_URL}/api/tv/poll")
             .addHeader("x-device-token", deviceToken)
@@ -76,7 +76,25 @@ class TvApiClient {
             if (res.code == 401) throw SecurityException("Unpaired")
             if (!res.isSuccessful) return null
             val obj = JSONObject(res.body?.string() ?: "{}")
-            return parseState(obj)
+            val shotId = obj.optString("pendingScreenshotRequestId", "").takeIf { it.isNotEmpty() }
+            return Pair(parseState(obj), shotId)
+        }
+    }
+
+    fun uploadScreenshot(deviceToken: String, requestId: String?, imageDataUrl: String?, error: String?) {
+        val payload = JSONObject()
+            .put("requestId", requestId ?: "")
+            .put("imageDataUrl", imageDataUrl)
+            .put("error", error)
+            .toString()
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/screenshot")
+            .addHeader("x-device-token", deviceToken)
+            .post(payload.toRequestBody(jsonMedia))
+            .build()
+        try {
+            http.newCall(req).execute().close()
+        } catch (_: Exception) {
         }
     }
 

@@ -156,6 +156,13 @@
                     android:text="Grant Display Over Apps" />
 
                 <Button
+                    android:id="@+id/btnScreenshotPermission"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="Enable TV Screenshot" />
+
+                <Button
                     android:id="@+id/btnAccessibilityPermission"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

@@ -967,3 +967,39 @@ textarea:focus {
 .footer-link:hover {
   text-decoration: underline;
 }
+
+/* ── TV Screenshot Viewer Modal ── */
+.modal-screenshot-card {
+  max-width: 560px;
+}
+
+.screenshot-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.screenshot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.screenshot-placeholder {
+  padding: 20px;
+  text-align: center;
+}
+
+.screenshot-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

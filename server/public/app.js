@@ -30,6 +30,7 @@ let activeHousehold = null;
 let tvs = [];
 let ws = null;
 let customTimerTvId = null;
+let activeScreenshotTvId = null;
 
 const el = (id) => document.getElementById(id);
 
@@ -201,7 +202,10 @@ function renderTvs() {
               ${tv.isPaused ? '<span class="pill paused">Paused</span>' : ''}
             </div>
           </div>
-          <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair TV">🗑️</button>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-ghost btn-sm" data-action="screenshot" data-tv="${tv.id}" title="Take TV Screenshot">📸</button>
+            <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair TV">🗑️</button>
+          </div>
         </div>
 
         <div class="tv-timer-box">
@@ -260,6 +264,15 @@ async function connectHouseholdWs(slug) {
         if (idx >= 0) tvs[idx] = msg.tv;
         else tvs.push(msg.tv);
         renderTvs();
+      } else if (msg.type === 'tv_screenshot' && msg.tvId) {
+        if (activeScreenshotTvId === msg.tvId) {
+          if (msg.error) {
+            el('screenshot-status-text').textContent = msg.error;
+            toast(msg.error);
+          } else if (msg.imageDataUrl) {
+            showScreenshotImage(msg.imageDataUrl, msg.capturedAt);
+          }
+        }
       }
     } catch {}
   };
@@ -424,6 +437,10 @@ el('tv-grid').addEventListener('click', async (e) => {
   const tvId = btn.dataset.tv;
 
   try {
+    if (action === 'screenshot') {
+      await openScreenshotModal(tvId);
+      return;
+    }
     if (action === 'custom') {
       customTimerTvId = tvId;
       el('modal-custom-timer').classList.remove('hidden');
@@ -473,6 +490,66 @@ el('form-custom-timer').addEventListener('submit', async (e) => {
     toast(err.message);
   }
 });
+
+el('btn-refresh-screenshot')?.addEventListener('click', () => {
+  if (activeScreenshotTvId) requestFreshScreenshot(activeScreenshotTvId);
+});
+
+el('btn-screenshot-lock')?.addEventListener('click', async () => {
+  if (!activeScreenshotTvId) return;
+  try {
+    const res = await api(`/api/tvs/${encodeURIComponent(activeScreenshotTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'lock' })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeScreenshotTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    renderTvs();
+    toast('TV locked!');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+function showScreenshotImage(imageDataUrl, capturedAt) {
+  const img = el('screenshot-img');
+  img.src = imageDataUrl;
+  img.classList.remove('hidden');
+  el('screenshot-loading').classList.add('hidden');
+  if (capturedAt) {
+    el('screenshot-time').textContent = `Captured at ${new Date(capturedAt).toLocaleTimeString()}`;
+  }
+}
+
+async function requestFreshScreenshot(tvId) {
+  el('screenshot-loading').classList.remove('hidden');
+  el('screenshot-img').classList.add('hidden');
+  el('screenshot-status-text').textContent = 'Requesting live screenshot from TV…';
+  try {
+    await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`, { method: 'POST' });
+    // Poll fallback in case WS event was missed or TV uses HTTPS polling
+    setTimeout(async () => {
+      if (activeScreenshotTvId !== tvId || !el('screenshot-img').classList.contains('hidden')) return;
+      try {
+        const latest = await api(`/api/tvs/${encodeURIComponent(tvId)}/screenshot`);
+        if (latest.imageDataUrl) {
+          showScreenshotImage(latest.imageDataUrl, latest.capturedAt);
+        }
+      } catch {}
+    }, 3500);
+  } catch (err) {
+    el('screenshot-status-text').textContent = err.message || 'Failed to request screenshot';
+  }
+}
+
+async function openScreenshotModal(tvId) {
+  activeScreenshotTvId = tvId;
+  const tv = tvs.find((t) => t.id === tvId);
+  el('screenshot-tv-name').textContent = `${tv?.name || 'TV'} — Screen`;
+  el('screenshot-time').textContent = 'Requesting new screenshot...';
+  el('modal-screenshot').classList.remove('hidden');
+  await requestFreshScreenshot(tvId);
+}
 
 getRedirectResult(auth).catch(() => {});
 

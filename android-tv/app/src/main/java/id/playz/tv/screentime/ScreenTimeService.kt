@@ -46,8 +46,12 @@ class ScreenTimeService : Service() {
                     try {
                         val polled = api.pollState(token)
                         if (polled != null) {
-                            store.saveState(polled)
-                            mainHandler.post { applyLockState(polled) }
+                            val (state, shotId) = polled
+                            store.saveState(state)
+                            mainHandler.post { applyLockState(state) }
+                            if (shotId != null) {
+                                mainHandler.post { handleScreenshotRequest(shotId) }
+                            }
                         }
                     } catch (_: SecurityException) {
                         store.clearPairing()
@@ -107,6 +111,10 @@ class ScreenTimeService : Service() {
                             mainHandler.post { overlay.hideLock() }
                             stopSelf()
                         }
+                        "take_screenshot" -> {
+                            val reqId = obj.optString("requestId", "")
+                            mainHandler.post { handleScreenshotRequest(reqId) }
+                        }
                     }
                 } catch (_: Exception) {
                 }
@@ -122,6 +130,15 @@ class ScreenTimeService : Service() {
                 scheduleReconnect()
             }
         })
+    }
+
+    private fun handleScreenshotRequest(requestId: String) {
+        val token = store.deviceToken ?: return
+        ScreenCaptureManager.captureScreenshot(this) { dataUrl, error ->
+            executor.execute {
+                api.uploadScreenshot(token, requestId, dataUrl, error)
+            }
+        }
     }
 
     private fun sendHeartbeat(ws: WebSocket) {

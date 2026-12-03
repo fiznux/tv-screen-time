@@ -78,6 +78,8 @@ db.exec(`
     last_seen_at INTEGER,
     app_version TEXT,
     enforcement_mode TEXT DEFAULT 'overlay',
+    last_screenshot_data TEXT,
+    last_screenshot_at INTEGER,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
   );
@@ -107,6 +109,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_invites_email ON household_invites(invited_email);
   CREATE INDEX IF NOT EXISTS idx_pairing_expires ON pairing_codes(expires_at);
 `);
+
+// Safe additive migrations for existing SQLite databases
+try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_data TEXT'); } catch {}
+try { db.exec('ALTER TABLE tvs ADD COLUMN last_screenshot_at INTEGER'); } catch {}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');

@@ -144,4 +144,32 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(contactRes.status, 201);
   assert.equal(contactRes.data.ok, true);
   assert.equal(contactRes.data.forwardTo, 'hafid.setiawan@gmail.com');
+
+  // 12. Parent requests TV screenshot, TV polls & uploads, parent fetches
+  const shotReq = await api(`/api/tvs/${tvId}/screenshot`, {
+    method: 'POST',
+    token: dadToken
+  });
+  assert.equal(shotReq.status, 200);
+  assert.ok(shotReq.data.requestId.startsWith('shot_'));
+
+  const pollShotRes = await fetch(`${baseUrl}/api/tv/poll`, {
+    headers: { 'x-device-token': statusRes.data.deviceToken }
+  }).then((r) => r.json());
+  assert.equal(pollShotRes.pendingScreenshotRequestId, shotReq.data.requestId);
+
+  const sampleImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/';
+  const uploadShotRes = await fetch(`${baseUrl}/api/tv/screenshot`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-device-token': statusRes.data.deviceToken
+    },
+    body: JSON.stringify({ requestId: shotReq.data.requestId, imageDataUrl: sampleImg })
+  });
+  assert.equal(uploadShotRes.status, 200);
+
+  const fetchedShot = await api(`/api/tvs/${tvId}/screenshot`, { token: momToken });
+  assert.equal(fetchedShot.status, 200);
+  assert.equal(fetchedShot.data.imageDataUrl, sampleImg);
 });

@@ -385,6 +385,30 @@
     </div>
   </div>
 
+  <!-- Modal: TV Screenshot Viewer -->
+  <div id="modal-screenshot" class="modal hidden">
+    <div class="modal-card modal-screenshot-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="screenshot-tv-name">TV Screenshot</h3>
+          <span id="screenshot-time" class="muted" style="font-size:12px;">Capturing...</span>
+        </div>
+        <button type="button" class="btn-close" data-close="modal-screenshot">✕</button>
+      </div>
+      <div class="screenshot-frame">
+        <div id="screenshot-loading" class="screenshot-placeholder">
+          <div class="spinner"></div>
+          <p class="muted" id="screenshot-status-text">Requesting live screenshot from TV…</p>
+        </div>
+        <img id="screenshot-img" class="screenshot-img hidden" alt="TV Screenshot" />
+      </div>
+      <div class="screenshot-actions">
+        <button id="btn-refresh-screenshot" type="button" class="btn btn-primary">📸 Refresh</button>
+        <button id="btn-screenshot-lock" type="button" class="btn btn-danger">🔒 Lock TV</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script type="module" src="/app.js"></script>

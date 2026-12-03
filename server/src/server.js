@@ -23,7 +23,7 @@ const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || 'https://tv.playz.id').r
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 
 // Live WebSocket connection registries
 // tvConnections: Map<tvId, Set<WebSocket>>
@@ -32,6 +32,7 @@ app.use(express.json({ limit: '1mb' }));
 const tvConnections = new Map();
 const clientConnections = new Map();
 const lastSeenWriteAt = new Map();
+const pendingScreenshots = new Map(); // Map<tvId, { requestId: string, requestedAt: number }>
 const LAST_SEEN_DEBOUNCE_MS = 60_000;
 
 function computeLiveTvState(row, now = Date.now()) {
@@ -60,6 +61,7 @@ function computeLiveTvState(row, now = Date.now()) {
     lastSeenAt: row.last_seen_at || null,
     appVersion: row.app_version || null,
     enforcementMode: row.enforcement_mode || 'overlay',
+    lastScreenshotAt: row.last_screenshot_at || null,
     serverTime: now
   };
 }
@@ -391,6 +393,37 @@ app.delete('/api/tvs/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Parent requests a live screenshot from the TV ──
+app.post('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) return res.status(404).json({ error: 'TV not found' });
+
+  const requestId = generateId('shot_');
+  pendingScreenshots.set(row.id, { requestId, requestedAt: Date.now() });
+
+  const sockets = tvConnections.get(row.id);
+  let pushedOverWs = false;
+  if (sockets && sockets.size > 0) {
+    for (const ws of sockets) {
+      sendJson(ws, { type: 'take_screenshot', requestId });
+      pushedOverWs = true;
+    }
+  }
+
+  res.json({ ok: true, requestId, pushedOverWs });
+});
+
+app.get('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) return res.status(404).json({ error: 'TV not found' });
+
+  res.json({
+    tvId: row.id,
+    imageDataUrl: row.last_screenshot_data || null,
+    capturedAt: row.last_screenshot_at || null
+  });
+});
+
 // ══════════════════════════════════════════════════════════════
 // 📺 Android TV Device Endpoints
 // ══════════════════════════════════════════════════════════════
@@ -460,7 +493,45 @@ app.get('/api/tv/poll', (req, res) => {
     db.prepare('UPDATE tvs SET is_online = 1, last_seen_at = ? WHERE id = ?').run(now, row.id);
   }
   const state = computeLiveTvState({ ...row, is_online: 1, last_seen_at: now }, now);
-  res.json(state);
+  const pendingShot = pendingScreenshots.get(row.id);
+  const pendingScreenshot = pendingShot && now - pendingShot.requestedAt < 30_000
+    ? pendingShot.requestId
+    : null;
+  res.json({ ...state, pendingScreenshotRequestId: pendingScreenshot });
+});
+
+app.post('/api/tv/screenshot', (req, res) => {
+  const row = getTvByDeviceToken(req);
+  if (!row) return res.status(401).json({ error: 'Invalid device token', unpaired: true });
+
+  const now = Date.now();
+  const error = req.body?.error ? String(req.body.error).slice(0, 200) : null;
+  const imageDataUrl = req.body?.imageDataUrl ? String(req.body.imageDataUrl) : null;
+
+  pendingScreenshots.delete(row.id);
+
+  if (imageDataUrl && imageDataUrl.startsWith('data:image/')) {
+    db.prepare(`
+      UPDATE tvs
+      SET last_screenshot_data = ?, last_screenshot_at = ?, is_online = 1, last_seen_at = ?
+      WHERE id = ?
+    `).run(imageDataUrl, now, now, row.id);
+  }
+
+  const hSockets = clientConnections.get(row.household_id);
+  if (hSockets) {
+    for (const ws of hSockets) {
+      sendJson(ws, {
+        type: 'tv_screenshot',
+        tvId: row.id,
+        imageDataUrl,
+        capturedAt: now,
+        error
+      });
+    }
+  }
+
+  res.json({ ok: true, capturedAt: now });
 });
 
 app.post('/api/tv/ack', (req, res) => {
