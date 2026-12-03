@@ -625,13 +625,39 @@
           </span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
-        <button id="btn-signout" type="button" class="sheet-action-btn sheet-action-danger">
+        <button id="btn-signout" type="button" class="sheet-action-btn">
           <span class="sheet-action-left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             <span>Sign Out</span>
           </span>
         </button>
+        <button id="btn-delete-account" type="button" class="sheet-action-btn sheet-action-danger">
+          <span class="sheet-action-left">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            <span>Delete Account &amp; Data</span>
+          </span>
+        </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Account & Data Confirmation -->
+  <div id="modal-delete-account" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Delete Account &amp; Data</h3>
+        <button type="button" class="btn-close" data-close="modal-delete-account">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0; font-size:14px; line-height:1.5;">
+        This permanently deletes your parent profile, household memberships, and any solo households and paired devices you own. Shared households with another co-parent will transfer ownership to them.
+      </p>
+      <form id="form-delete-account" class="stack-form">
+        <label class="field">
+          <span>Type <strong>DELETE</strong> to confirm</span>
+          <input id="input-delete-confirm" type="text" placeholder="DELETE" autocomplete="off" required />
+        </label>
+        <button id="btn-confirm-delete-account" type="submit" class="btn btn-danger btn-block">Permanently Delete My Account</button>
+      </form>
     </div>
   </div>
 
@@ -960,6 +986,13 @@
       <p class="muted" style="margin-top:0">Send us a message and we'll reply directly to your email.</p>
       <form id="form-contact-modal" class="stack-form" data-contact-form>
         <label class="field">
+          <span>Topic</span>
+          <select name="topic" class="household-select" style="max-width:100%; width:100%; min-height:44px;">
+            <option value="support">General Support</option>
+            <option value="data_deletion">Account / Data Deletion Request</option>
+          </select>
+        </label>
+        <label class="field">
           <span>Your Email</span>
           <input id="input-support-email" name="email" type="email" placeholder="you@gmail.com" required maxlength="160" />
         </label>
@@ -1057,6 +1090,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203ag"></script>
+  <script type="module" src="/app.js?v=20261203ah"></script>
 </body>
 </html>

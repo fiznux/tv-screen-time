@@ -498,6 +498,43 @@ el('btn-signout').addEventListener('click', () => {
   signOut(auth);
 });
 
+el('btn-delete-account')?.addEventListener('click', () => {
+  el('modal-account')?.classList.add('hidden');
+  if (el('input-delete-confirm')) el('input-delete-confirm').value = '';
+  el('modal-delete-account')?.classList.remove('hidden');
+});
+
+el('form-delete-account')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const typed = String(el('input-delete-confirm')?.value || '').trim().toUpperCase();
+  if (typed !== 'DELETE') {
+    toast('Type DELETE to confirm');
+    return;
+  }
+  const btn = el('btn-confirm-delete-account');
+  const orig = btn.textContent;
+  try {
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    await api('/api/me', { method: 'DELETE' });
+    trackEvent('account_deleted');
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('tv_shot_'))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {}
+    el('modal-delete-account')?.classList.add('hidden');
+    setAnalyticsUser(null);
+    await signOut(auth);
+    toast('Account and personal data deleted.');
+  } catch (err) {
+    toast(err.message || 'Failed to delete account');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
+
 el('household-select').addEventListener('change', (e) => {
   trackEvent('household_switched');
   openHousehold(e.target.value);
@@ -605,12 +642,14 @@ document.querySelectorAll('[data-contact-form]').forEach((form) => {
       btn.textContent = 'Sending...';
       successBox?.classList.add('hidden');
 
+      const topic = form.querySelector('[name="topic"]')?.value || 'support';
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: emailInput.value.trim(),
-          message: msgInput.value.trim()
+          message: msgInput.value.trim(),
+          topic
         })
       });
       const data = await res.json().catch(() => ({}));

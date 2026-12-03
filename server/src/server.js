@@ -235,6 +235,56 @@ app.get('/api/me', requireAuth, (req, res) => {
   res.json({ user: req.user, households });
 });
 
+// ── Self-service account & personal data deletion ──
+app.delete('/api/me', requireAuth, (req, res) => {
+  let deletedHouseholds = 0;
+  let transferredHouseholds = 0;
+  const deletedTvIds = [];
+
+  runInTransaction(() => {
+    db.prepare('DELETE FROM household_members WHERE uid = ?').run(req.user.uid);
+    db.prepare('DELETE FROM household_invites WHERE LOWER(invited_email) = LOWER(?)').run(req.user.email || '');
+
+    const owned = db.prepare('SELECT id FROM households WHERE owner_uid = ?').all(req.user.uid);
+    for (const hh of owned) {
+      const nextOwner = db.prepare(`
+        SELECT uid FROM household_members WHERE household_id = ? ORDER BY joined_at ASC LIMIT 1
+      `).get(hh.id);
+
+      if (nextOwner) {
+        db.prepare('UPDATE households SET owner_uid = ? WHERE id = ?').run(nextOwner.uid, hh.id);
+        db.prepare("UPDATE household_members SET role = 'owner' WHERE household_id = ? AND uid = ?")
+          .run(hh.id, nextOwner.uid);
+        transferredHouseholds += 1;
+      } else {
+        const hhTvs = db.prepare('SELECT id FROM tvs WHERE household_id = ?').all(hh.id);
+        for (const t of hhTvs) deletedTvIds.push(t.id);
+        try { db.prepare('DELETE FROM billing_orders WHERE household_id = ?').run(hh.id); } catch {}
+        db.prepare('DELETE FROM households WHERE id = ?').run(hh.id);
+        deletedHouseholds += 1;
+      }
+    }
+
+    db.prepare('DELETE FROM users WHERE uid = ?').run(req.user.uid);
+  });
+
+  for (const tvId of deletedTvIds) {
+    pendingScreenshots.delete(tvId);
+    const cached = ephemeralScreenshots.get(tvId);
+    if (cached) {
+      clearTimeout(cached.timer);
+      ephemeralScreenshots.delete(tvId);
+    }
+    const sockets = tvConnections.get(tvId);
+    if (sockets) {
+      for (const s of sockets) s.close();
+      tvConnections.delete(tvId);
+    }
+  }
+
+  res.json({ ok: true, deletedHouseholds, transferredHouseholds });
+});
+
 // ── Create household ──
 app.post('/api/households', requireAuth, (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 60) || `${req.user.name}'s Home`;
@@ -835,9 +885,10 @@ app.post('/api/tv/ack', (req, res) => {
 const CONTACT_FORWARD_EMAIL = process.env.CONTACT_FORWARD_EMAIL || 'hafid.setiawan@gmail.com';
 const contactRateLimit = new Map();
 
-async function forwardContactEmail({ email, message, id }) {
-  const subject = `[tv.playz.id Support] Message from ${email}`;
-  const textBody = `New support message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nID: ${id}\n\nMessage:\n${message}\n`;
+async function forwardContactEmail({ email, message, id, topic = 'support' }) {
+  const prefix = topic === 'data_deletion' ? '[tv.playz.id Data Deletion]' : '[tv.playz.id Support]';
+  const subject = `${prefix} Message from ${email}`;
+  const textBody = `New ${topic === 'data_deletion' ? 'data deletion' : 'support'} message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nTopic: ${topic}\nID: ${id}\n\nMessage:\n${message}\n`;
 
   // Option 1: Resend HTTP API (Doppler RESEND_KEY or RESEND_API_KEY)
   const resendKey = process.env.RESEND_KEY || process.env.RESEND_API_KEY;
@@ -889,6 +940,7 @@ async function forwardContactEmail({ email, message, id }) {
 app.post('/api/contact', async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const message = String(req.body?.message || '').trim();
+  const topic = req.body?.topic === 'data_deletion' ? 'data_deletion' : 'support';
   const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
@@ -909,7 +961,7 @@ app.post('/api/contact', async (req, res) => {
   let forwarded = 0;
 
   try {
-    const sent = await forwardContactEmail({ email, message, id });
+    const sent = await forwardContactEmail({ email, message, id, topic });
     forwarded = sent ? 1 : 0;
   } catch (err) {
     console.error('[contact] Email forward failed:', err?.message || err);

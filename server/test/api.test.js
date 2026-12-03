@@ -308,4 +308,16 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
 
   const momMeAfterLeave = await api('/api/me', { token: momToken });
   assert.equal(momMeAfterLeave.data.households.length, 0);
+
+  // 18. Self-service account & data deletion
+  const deleteMeRes = await api('/api/me', {
+    method: 'DELETE',
+    token: dadToken
+  });
+  assert.equal(deleteMeRes.status, 200);
+  assert.equal(deleteMeRes.data.ok, true);
+  assert.equal(deleteMeRes.data.deletedHouseholds, 1);
+
+  const dadAfterDelete = await api('/api/me', { token: dadToken });
+  assert.equal(dadAfterDelete.data.households.length, 0);
 });
