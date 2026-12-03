@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203g" />
+  <link rel="stylesheet" href="/styles.css?v=20261203h" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -473,6 +473,28 @@
       </div>
 
       <div id="setup-panel-tv" class="setup-steps-list">
+        <!-- Visual: Android TV Screen Preview -->
+        <div class="viz-stage" aria-hidden="true">
+          <div class="viz-tv-bezel">
+            <div class="viz-tv-screen">
+              <div class="viz-tv-left">
+                <span class="viz-tag">Android TV</span>
+                <div class="viz-code">482-915</div>
+                <span class="viz-sub">Enter this code on your phone</span>
+              </div>
+              <div class="viz-tv-right">
+                <div class="viz-qr-box">
+                  <span></span><span></span><span></span>
+                  <span></span><span></span><span></span>
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="viz-pill-btn focused">✓ Display Over Apps</span>
+              </div>
+            </div>
+          </div>
+          <div class="viz-tv-stand"></div>
+        </div>
+
         <div class="setup-step-row">
           <span class="setup-step-badge">1</span>
           <div><strong>Open the TV App</strong><p>Install &amp; launch <em>Screen Time Control</em> on your Android TV.</p></div>
@@ -492,6 +514,22 @@
       </div>
 
       <div id="setup-panel-phone" class="setup-steps-list hidden">
+        <!-- Visual: Android Smartphone / Tablet Preview -->
+        <div class="viz-stage" aria-hidden="true">
+          <div class="viz-phone-bezel">
+            <div class="viz-phone-notch"></div>
+            <div class="viz-phone-screen">
+              <span class="viz-tag">Phone / Tablet</span>
+              <div class="viz-code" style="font-size:20px;">739-204</div>
+              <div class="viz-phone-toggles">
+                <span class="viz-pill-btn focused">✓ Display Over Apps</span>
+                <span class="viz-pill-btn">✓ Battery Unrestricted</span>
+              </div>
+            </div>
+            <div class="viz-phone-bar"></div>
+          </div>
+        </div>
+
         <div class="setup-step-row">
           <span class="setup-step-badge">1</span>
           <div><strong>Open on Child's Phone</strong><p>Install &amp; open <em>Screen Time Control</em> on the Android phone or tablet (auto-detects Phone mode).</p></div>
