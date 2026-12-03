@@ -1049,6 +1049,50 @@ textarea:focus {
   color: var(--muted);
 }
 
+.signin-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  margin: 16px 0 20px;
+}
+
+.signin-highlight-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.signin-highlight-row strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 1px;
+}
+
+.signin-highlight-row span:not(.signin-highlight-icon) {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.signin-highlight-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: #e7f8ee;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .tv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

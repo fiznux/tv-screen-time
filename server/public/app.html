@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203an" />
+  <link rel="stylesheet" href="/styles.css?v=20261204c" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -53,16 +53,47 @@
       </div>
     </section>
 
-    <!-- View 2: Sign In (for direct /invite/... or /?pair=... flows) -->
+    <!-- View 2: Sign In (for direct /app, /invite/..., or /?pair=... flows) -->
     <section id="view-signin" class="center-card hidden">
-      <div class="hero-icon">🛡️</div>
-      <h2>Family TV Screen Time</h2>
+      <img src="/icon.svg?v=20261203w" alt="Screen Time Control" width="56" height="56" style="border-radius:14px; margin-bottom:10px;" />
+      <h2>Screen Time Control</h2>
       <p class="muted" id="signin-subtitle">
-        Sign in with Google to manage all your Android TVs from any phone — no phone app needed.
+        Sign in with Google to manage your family's Android TVs and kids' Android phones right from your browser.
       </p>
       <div id="invite-preview-banner" class="invite-banner hidden">
         <strong id="invite-preview-text">You've been invited to a Household</strong>
       </div>
+
+      <div class="signin-highlights">
+        <div class="signin-highlight-row">
+          <span class="signin-highlight-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </span>
+          <div>
+            <strong>Timers, Schedules &amp; Instant Lock</strong>
+            <span>Set daily allowances or lock screens in one tap from any browser.</span>
+          </div>
+        </div>
+        <div class="signin-highlight-row">
+          <span class="signin-highlight-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <div>
+            <strong>Co-Parent Sync &amp; Offline PIN</strong>
+            <span>Share control with your spouse and unlock offline if Wi-Fi drops.</span>
+          </div>
+        </div>
+        <div class="signin-highlight-row">
+          <span class="signin-highlight-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <div>
+            <strong>Privacy-First Design</strong>
+            <span>Only your Google email &amp; name are used; screenshots never stay on our server.</span>
+          </div>
+        </div>
+      </div>
+
       <button id="btn-google-signin" class="btn btn-google" data-google-signin>
         <svg viewBox="0 0 24 24" width="20" height="20">
           <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
@@ -72,7 +103,10 @@
         </svg>
         <span>Continue with Google</span>
       </button>
-      <p style="margin:14px 0 0; font-size:13px;"><a href="/" class="footer-link">← Back to tv.playz.id</a></p>
+      <p class="muted" style="margin:12px 0 0; font-size:12px; line-height:1.5;">
+        By continuing, you agree to our <a href="/terms-of-service" class="footer-link">Terms of Service</a> and <a href="/privacy-policy" class="footer-link">Privacy Policy</a>.
+      </p>
+      <p style="margin:10px 0 0; font-size:13px;"><a href="/" class="footer-link">← Back to tv.playz.id</a></p>
     </section>
 
     <!-- View 3: Onboarding (Create or Join Household) -->
