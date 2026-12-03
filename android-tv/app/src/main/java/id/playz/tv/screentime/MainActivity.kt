@@ -240,6 +240,9 @@ class MainActivity : AppCompatActivity() {
                     handler.post {
                         startScreenTimeService()
                         showPairedPanel()
+                        if (Settings.canDrawOverlays(this@MainActivity)) {
+                            handler.postDelayed({ moveTaskToBack(true) }, 2000L)
+                        }
                     }
                     return@execute
                 }

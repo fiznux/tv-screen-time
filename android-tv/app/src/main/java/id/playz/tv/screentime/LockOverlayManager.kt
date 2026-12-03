@@ -64,6 +64,9 @@ class LockOverlayManager(private val context: Context) {
                         else -> false
                     }
                 }
+                view.setOnClickListener {
+                    bringLockActivityToFront(tvName)
+                }
                 wm.addView(view, params)
                 overlayView = view
             } catch (_: Exception) {
@@ -122,6 +125,9 @@ class LockOverlayManager(private val context: Context) {
                     y = 36
                 }
                 val view = LayoutInflater.from(context).inflate(R.layout.overlay_warning, null)
+                view.setOnClickListener {
+                    bringLockActivityToFront(tvName)
+                }
                 wm.addView(view, params)
                 warningView = view
             } catch (_: Exception) {

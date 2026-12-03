@@ -49,4 +49,19 @@
         android:textColor="#25D366"
         android:textSize="15sp"
         android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnParentPinUnlock"
+        android:layout_width="wrap_content"
+        android:layout_height="42dp"
+        android:layout_marginTop="28dp"
+        android:background="@drawable/bg_pill_secondary"
+        android:focusable="true"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:text="Parent PIN Unlock (Offline)"
+        android:textAllCaps="false"
+        android:textColor="#111B21"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 </LinearLayout>

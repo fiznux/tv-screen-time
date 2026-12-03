@@ -6,10 +6,15 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +42,10 @@ class LockActivity : AppCompatActivity() {
         val tvName = intent.getStringExtra("tv_name") ?: store.loadState().tvName
         findViewById<TextView>(R.id.txtLockTvName).text = "$tvName • tv.playz.id"
 
+        findViewById<Button>(R.id.btnParentPinUnlock)?.setOnClickListener {
+            showPinUnlockDialog()
+        }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // Intentionally blocked while device is locked
@@ -49,6 +58,30 @@ class LockActivity : AppCompatActivity() {
         } else {
             registerReceiver(unlockReceiver, filter)
         }
+    }
+
+    private fun showPinUnlockDialog() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "4-digit PIN"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Parent Offline Unlock")
+            .setMessage("Enter your 4-digit household emergency PIN:")
+            .setView(input)
+            .setPositiveButton("Unlock") { _, _ ->
+                val entered = input.text?.toString()?.trim() ?: ""
+                val state = store.loadState()
+                if (entered == state.parentPin) {
+                    store.saveState(state.copy(isLocked = false, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L))
+                    LockOverlayManager(this).hideLock()
+                    finish()
+                } else {
+                    Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun enableImmersiveLockMode() {

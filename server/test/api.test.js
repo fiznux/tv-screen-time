@@ -244,4 +244,18 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   });
   assert.equal(schedOffRes.status, 200);
   assert.equal(schedOffRes.data.tv.dailyLimitMinutes, null);
+
+  // 16. Update 4-digit Offline Emergency Parent PIN
+  const pinRes = await api('/api/households/keluarga-harmoni/pin', {
+    method: 'POST',
+    token: dadToken,
+    body: { pin: '5678' }
+  });
+  assert.equal(pinRes.status, 200);
+  assert.equal(pinRes.data.parentPin, '5678');
+
+  const pollPinRes = await fetch(`${baseUrl}/api/tv/poll`, {
+    headers: { 'x-device-token': statusRes.data.deviceToken }
+  }).then((r) => r.json());
+  assert.equal(pollPinRes.parentPin, '5678');
 });

@@ -8,7 +8,8 @@ data class TvLockState(
     val isPaused: Boolean = false,
     val remainingSeconds: Int = 0,
     val timerEndsAt: Long = 0L,
-    val tvName: String = "Living Room TV"
+    val tvName: String = "Living Room TV",
+    val parentPin: String = "1234"
 )
 
 class StateStore(context: Context) {
@@ -30,6 +31,7 @@ class StateStore(context: Context) {
             .putInt("remaining_seconds", state.remainingSeconds)
             .putLong("timer_ends_at", state.timerEndsAt)
             .putString("tv_name", state.tvName)
+            .putString("parent_pin", state.parentPin)
             .apply()
     }
 
@@ -39,17 +41,18 @@ class StateStore(context: Context) {
         val savedRem = prefs.getInt("remaining_seconds", 0)
         val endsAt = prefs.getLong("timer_ends_at", 0L)
         val tvName = prefs.getString("tv_name", "Living Room TV") ?: "Living Room TV"
+        val parentPin = prefs.getString("parent_pin", "1234") ?: "1234"
 
         if (!isLocked && !isPaused && endsAt > 0L) {
             val now = System.currentTimeMillis()
             val rem = ((endsAt - now) / 1000L).toInt().coerceAtLeast(0)
             if (rem <= 0) {
-                return TvLockState(isLocked = true, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L, tvName = tvName)
+                return TvLockState(isLocked = true, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L, tvName = tvName, parentPin = parentPin)
             }
-            return TvLockState(isLocked = false, isPaused = false, remainingSeconds = rem, timerEndsAt = endsAt, tvName = tvName)
+            return TvLockState(isLocked = false, isPaused = false, remainingSeconds = rem, timerEndsAt = endsAt, tvName = tvName, parentPin = parentPin)
         }
 
-        return TvLockState(isLocked, isPaused, savedRem, endsAt, tvName)
+        return TvLockState(isLocked, isPaused, savedRem, endsAt, tvName, parentPin)
     }
 
     fun clearPairing() {

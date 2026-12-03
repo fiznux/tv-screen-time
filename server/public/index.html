@@ -594,7 +594,36 @@
       </div>
 
       <hr class="divider" />
+      <form id="form-parent-pin" class="stack-form" style="margin-top:0;">
+        <label class="field">
+          <span>Offline Emergency Unlock PIN (4 digits)</span>
+          <div class="invite-result" style="margin-top:0;">
+            <input id="input-parent-pin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1234" required />
+            <button type="submit" class="btn btn-sm btn-primary">Save PIN</button>
+          </div>
+        </label>
+        <p class="muted" style="margin:-6px 0 0; font-size:12px;">Use this PIN directly on the TV or phone lock screen if home Wi-Fi is down.</p>
+      </form>
+
+      <hr class="divider" />
       <button id="btn-new-household" type="button" class="btn btn-ghost btn-sm btn-block">+ Create Another Household</button>
+    </div>
+  </div>
+
+  <!-- Modal: Rename Device -->
+  <div id="modal-rename" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Rename Device</h3>
+        <button type="button" class="btn-close" data-close="modal-rename">✕</button>
+      </div>
+      <form id="form-rename" class="stack-form">
+        <label class="field">
+          <span>New Device Name</span>
+          <input id="input-rename-device" type="text" placeholder="e.g. Living Room TV" required maxlength="50" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Save Name</button>
+      </form>
     </div>
   </div>
 
@@ -747,6 +776,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203m"></script>
+  <script type="module" src="/app.js?v=20261203o"></script>
 </body>
 </html>

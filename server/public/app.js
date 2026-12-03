@@ -160,6 +160,9 @@ async function openHousehold(slug) {
 
   el('dash-hh-name').textContent = activeHousehold.name;
   el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
+  if (el('input-parent-pin')) {
+    el('input-parent-pin').value = activeHousehold.parent_pin || '1234';
+  }
   updatePlanBadge(activeHousehold.plan);
   renderTvs();
   renderMembers(data.members || []);
@@ -171,6 +174,17 @@ function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, (m) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
+}
+
+function formatLastSeen(ts) {
+  if (!ts) return 'Never seen';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
 }
 
 function getLiveRemaining(tv) {
@@ -211,7 +225,7 @@ function renderTvs() {
             <h3 class="tv-name">${isPhone ? '📱' : '📺'} ${escapeHtml(tv.name)}</h3>
             <div class="tv-pills">
               <span class="pill">${isPhone ? 'Phone' : 'TV'}</span>
-              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : '○ Offline'}</span>
+              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ Offline • ${formatLastSeen(tv.lastSeenAt)}`}</span>
               <span class="pill">${tv.isAwake ? 'Awake' : 'Asleep'}</span>
               ${tv.dailyLimitMinutes ? `<span class="pill online">📅 ${tv.dailyLimitMinutes}m/day @ ${String(tv.dailyResetHour ?? 6).padStart(2, '0')}:00</span>` : ''}
               ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
@@ -219,6 +233,7 @@ function renderTvs() {
             </div>
           </div>
           <div style="display:flex; gap:6px;">
+            <button class="btn btn-ghost btn-sm" data-action="rename" data-tv="${tv.id}" title="Rename Device">✏️</button>
             <button class="btn btn-ghost btn-sm" data-action="schedule" data-tv="${tv.id}" title="Daily Schedule">📅</button>
             <button class="btn btn-ghost btn-sm" data-action="screenshot" data-tv="${tv.id}" title="Take Screenshot">📸</button>
             <button class="btn btn-ghost btn-sm" data-action="unpair" data-tv="${tv.id}" title="Unpair Device">🗑️</button>
@@ -628,6 +643,10 @@ el('tv-grid').addEventListener('click', async (e) => {
   const tvId = btn.dataset.tv;
 
   try {
+    if (action === 'rename') {
+      openRenameModal(tvId);
+      return;
+    }
     if (action === 'screenshot') {
       await openScreenshotModal(tvId);
       return;
@@ -745,6 +764,51 @@ async function openScreenshotModal(tvId) {
   el('modal-screenshot').classList.remove('hidden');
   await requestFreshScreenshot(tvId);
 }
+
+let activeRenameTvId = null;
+
+function openRenameModal(tvId) {
+  activeRenameTvId = tvId;
+  const tv = tvs.find((t) => t.id === tvId);
+  el('input-rename-device').value = tv?.name || '';
+  el('modal-rename').classList.remove('hidden');
+  el('input-rename-device').focus();
+}
+
+el('form-rename')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeRenameTvId) return;
+  try {
+    const name = el('input-rename-device').value.trim();
+    const res = await api(`/api/tvs/${encodeURIComponent(activeRenameTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'rename', name })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeRenameTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    el('modal-rename').classList.add('hidden');
+    renderTvs();
+    toast('Device renamed!');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('form-parent-pin')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeHousehold) return;
+  try {
+    const pin = el('input-parent-pin').value.replace(/\D/g, '').slice(0, 4);
+    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ pin })
+    });
+    activeHousehold.parent_pin = res.parentPin;
+    toast(`Emergency PIN saved (${res.parentPin})!`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
 
 let activeScheduleTvId = null;
 

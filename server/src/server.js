@@ -96,6 +96,8 @@ function computeLiveTvState(row, now = Date.now()) {
     }
   }
 
+  const hh = db.prepare('SELECT parent_pin FROM households WHERE id = ?').get(row.household_id);
+
   return {
     id: row.id,
     householdId: row.household_id,
@@ -114,6 +116,7 @@ function computeLiveTvState(row, now = Date.now()) {
     dailyLimitMinutes: row.daily_limit_minutes || null,
     dailyResetHour: row.daily_reset_hour ?? 6,
     tzOffsetMinutes: row.tz_offset_minutes ?? 420,
+    parentPin: hh?.parent_pin || '1234',
     serverTime: now
   };
 }
@@ -386,6 +389,24 @@ app.delete('/api/households/:slug/members/:uid', requireAuth, (req, res) => {
   db.prepare('DELETE FROM household_members WHERE household_id = ? AND uid = ?')
     .run(household.id, req.params.uid);
   res.json({ ok: true });
+});
+
+// ── Update 4-digit Emergency Offline Unlock PIN ──
+app.post('/api/households/:slug/pin', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found' });
+  }
+  const pin = String(req.body?.pin || '').replace(/\D/g, '');
+  if (pin.length !== 4) {
+    return res.status(400).json({ error: 'PIN must be exactly 4 digits' });
+  }
+  db.prepare('UPDATE households SET parent_pin = ? WHERE id = ?').run(pin, household.id);
+  const tvs = db.prepare('SELECT id FROM tvs WHERE household_id = ?').all(household.id);
+  for (const t of tvs) {
+    broadcastTvState(t.id);
+  }
+  res.json({ ok: true, parentPin: pin });
 });
 
 // ── Pair a TV using its 6-digit code ──

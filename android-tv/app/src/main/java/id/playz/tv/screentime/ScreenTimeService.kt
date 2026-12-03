@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -26,6 +28,8 @@ class ScreenTimeService : Service() {
     private var webSocket: WebSocket? = null
     private var isRunning = false
     private var wsConnected = false
+    private var lastChimedSecond = -1
+    private var toneGenerator: ToneGenerator? = null
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -160,14 +164,30 @@ class ScreenTimeService : Service() {
 
     private fun applyLockState(state: TvLockState) {
         if (state.isLocked) {
+            lastChimedSecond = -1
             overlay.showLock(state.tvName)
         } else {
             overlay.hideLock()
             if (!state.isPaused && state.remainingSeconds in 1..120) {
                 overlay.showWarning(state.remainingSeconds, state.remainingSeconds <= 30)
+                maybePlayCountdownChime(state.remainingSeconds)
             } else {
                 overlay.hideWarning()
             }
+        }
+    }
+
+    private fun maybePlayCountdownChime(remainingSeconds: Int) {
+        if (remainingSeconds != 60 && remainingSeconds != 10) return
+        if (lastChimedSecond == remainingSeconds) return
+        lastChimedSecond = remainingSeconds
+        try {
+            if (toneGenerator == null) {
+                toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 45)
+            }
+            val tone = if (remainingSeconds == 60) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP
+            toneGenerator?.startTone(tone, 260)
+        } catch (_: Exception) {
         }
     }
 
@@ -202,6 +222,8 @@ class ScreenTimeService : Service() {
         isRunning = false
         mainHandler.removeCallbacksAndMessages(null)
         webSocket?.close(1000, null)
+        toneGenerator?.release()
+        toneGenerator = null
         overlay.hideWarning()
         overlay.hideLock()
         super.onDestroy()
