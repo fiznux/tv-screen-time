@@ -359,6 +359,20 @@ el('btn-add-modal-guide')?.addEventListener('click', () => {
   el('modal-add-tv').classList.add('hidden');
   el('modal-setup-guide').classList.remove('hidden');
 });
+el('btn-setup-to-add')?.addEventListener('click', () => {
+  el('modal-setup-guide').classList.add('hidden');
+  el('modal-add-tv').classList.remove('hidden');
+});
+document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.setupTab;
+    document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((t) => {
+      t.classList.toggle('active', t.dataset.setupTab === target);
+    });
+    el('setup-panel-tv')?.classList.toggle('hidden', target !== 'tv');
+    el('setup-panel-phone')?.classList.toggle('hidden', target !== 'phone');
+  });
+});
 el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
 el('btn-open-support')?.addEventListener('click', () => {
   if (currentUser?.email) {

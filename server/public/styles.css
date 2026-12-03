@@ -895,13 +895,90 @@ textarea:focus {
 
 .btn-close {
   background: var(--surface-2);
-  border: none;
+  border: 1px solid var(--border);
   border-radius: 50%;
   width: 34px;
   height: 34px;
+  display: grid;
+  place-items: center;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 15px;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.setup-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 999px;
+  margin: 10px 0 14px;
+}
+
+.setup-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.setup-tab.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: 0 2px 6px rgba(17, 27, 33, 0.08);
+}
+
+.setup-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 54dvh;
+  overflow-y: auto;
+}
+
+.setup-step-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.setup-step-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--wa-mint);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.setup-step-row strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 2px;
+  color: var(--text);
+}
+
+.setup-step-row p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 .members-list {
@@ -1374,7 +1451,16 @@ textarea:focus {
   .modal-card {
     max-width: 100%;
     border-radius: 24px 24px 0 0;
-    padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+    padding: 12px 18px calc(24px + env(safe-area-inset-bottom));
+  }
+  .modal-card::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(17, 27, 33, 0.16);
+    margin: 0 auto 12px;
   }
   .wa-hero-ctas .btn,
   .wa-cta-banner .btn {

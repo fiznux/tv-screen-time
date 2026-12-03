@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203f" />
+  <link rel="stylesheet" href="/styles.css?v=20261203g" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -460,29 +460,57 @@
   <div id="modal-setup-guide" class="modal hidden">
     <div class="modal-card modal-screenshot-card">
       <div class="modal-head">
-        <h3>Device Setup Instructions</h3>
+        <div>
+          <h3>Device Setup Guide</h3>
+          <span class="muted" style="font-size:12px;">Follow these 4 quick steps on the device</span>
+        </div>
         <button type="button" class="btn-close" data-close="modal-setup-guide">✕</button>
       </div>
-      <div class="setup-modal-body">
-        <div class="setup-modal-block">
-          <h4>📺 Android TV</h4>
-          <ol class="setup-list">
-            <li>Open <strong>Screen Time Control</strong> on the TV.</li>
-            <li>Tap <strong>Grant Display Over Apps</strong> and allow it.</li>
-            <li><em>Optional:</em> Enable <strong>TV Screenshot</strong> &amp; <strong>Lock Guard</strong>.</li>
-            <li>Enter the 6-digit code in <strong>+ Add Device</strong> → <strong>Android TV</strong>.</li>
-          </ol>
+
+      <div class="setup-tabs" role="tablist">
+        <button type="button" class="setup-tab active" data-setup-tab="tv">Android TV</button>
+        <button type="button" class="setup-tab" data-setup-tab="phone">Phone / Tablet</button>
+      </div>
+
+      <div id="setup-panel-tv" class="setup-steps-list">
+        <div class="setup-step-row">
+          <span class="setup-step-badge">1</span>
+          <div><strong>Open the TV App</strong><p>Install &amp; launch <em>Screen Time Control</em> on your Android TV.</p></div>
         </div>
-        <div class="setup-modal-block">
-          <h4>📱 Android Smartphone / Tablet</h4>
-          <ol class="setup-list">
-            <li>Install &amp; open <strong>Screen Time Control</strong> on the child's phone.</li>
-            <li>Tap <strong>Grant Display Over Apps</strong> and allow it.</li>
-            <li>Set Battery usage to <strong>Unrestricted</strong> in Android Settings so timers stay active.</li>
-            <li><em>Optional:</em> Enable <strong>Lock Guard (Accessibility)</strong>, then enter the 6-digit code in <strong>+ Add Device</strong> → <strong>Android Phone / Tablet</strong>.</li>
-          </ol>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">2</span>
+          <div><strong>Allow Display Over Apps</strong><p>Select <em>Grant Display Over Apps</em> and turn it ON so the lock screen covers YouTube &amp; Netflix.</p></div>
+        </div>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">3</span>
+          <div><strong>Optional: Screenshot &amp; Lock Guard</strong><p>Enable <em>TV Screenshot</em> for live previews or <em>Lock Guard</em> for strict locking.</p></div>
+        </div>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">4</span>
+          <div><strong>Enter the 6-Digit Code</strong><p>Tap <em>+ Add Device → Android TV</em> below and type the code shown on your TV.</p></div>
         </div>
       </div>
+
+      <div id="setup-panel-phone" class="setup-steps-list hidden">
+        <div class="setup-step-row">
+          <span class="setup-step-badge">1</span>
+          <div><strong>Open on Child's Phone</strong><p>Install &amp; open <em>Screen Time Control</em> on the Android phone or tablet (auto-detects Phone mode).</p></div>
+        </div>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">2</span>
+          <div><strong>Allow Display Over Apps</strong><p>Tap <em>Grant Display Over Apps</em> to lock above games, TikTok, and YouTube.</p></div>
+        </div>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">3</span>
+          <div><strong>Set Battery to Unrestricted</strong><p>In Android Settings → Battery, choose <em>Unrestricted</em> so the timer never pauses.</p></div>
+        </div>
+        <div class="setup-step-row">
+          <span class="setup-step-badge">4</span>
+          <div><strong>Pair &amp; Set Schedule</strong><p>Tap <em>+ Add Device → Android Phone / Tablet</em> below and enter the 6-digit code.</p></div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-setup-to-add" class="btn btn-primary btn-block" style="margin-top:14px;">+ Add Device Now</button>
     </div>
   </div>
 
@@ -660,6 +688,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203e"></script>
+  <script type="module" src="/app.js?v=20261203g"></script>
 </body>
 </html>
