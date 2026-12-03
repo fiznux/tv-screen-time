@@ -741,7 +741,8 @@ onAuthStateChanged(auth, async (user) => {
       openCheckoutModal(plan);
     }
   } catch (err) {
-    toast(err.message || 'Failed to load dashboard');
+    console.error('[auth] Bootstrap error:', err);
+    toast(err.message || 'Failed to load dashboard', 4500);
     showView('view-signin');
   }
 });

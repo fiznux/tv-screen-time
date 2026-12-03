@@ -1,14 +1,63 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import crypto from 'node:crypto';
+import { createRemoteJWKSet, jwtVerify, decodeProtectedHeader, decodeJwt } from 'jose';
 import { db } from './db.js';
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'tv-easy-control';
-const FIREBASE_JWKS = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
-);
+const FIREBASE_JWKS_URL = new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+const FIREBASE_X509_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+const FIREBASE_JWKS = createRemoteJWKSet(FIREBASE_JWKS_URL, {
+  timeoutDuration: 10000
+});
+
+let cachedX509 = { certs: null, expiresAt: 0 };
+
+async function verifyWithX509Fallback(idToken) {
+  const header = decodeProtectedHeader(idToken);
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new Error('Invalid token header');
+  }
+
+  const now = Date.now();
+  if (!cachedX509.certs || now >= cachedX509.expiresAt) {
+    const res = await fetch(FIREBASE_X509_URL);
+    if (!res.ok) throw new Error(`X509 fetch failed (${res.status})`);
+    cachedX509 = {
+      certs: await res.json(),
+      expiresAt: now + 3600_000
+    };
+  }
+
+  const pem = cachedX509.certs[header.kid];
+  if (!pem) throw new Error('Unknown signing key id');
+
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Malformed JWT');
+  const signingInput = Buffer.from(`${parts[0]}.${parts[1]}`);
+  const signature = Buffer.from(parts[2], 'base64url');
+  const ok = crypto.verify('RSA-SHA256', signingInput, pem, signature);
+  if (!ok) throw new Error('Invalid JWT signature');
+
+  const payload = decodeJwt(idToken);
+  const nowSec = Math.floor(now / 1000);
+  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) {
+    throw new Error(`Invalid issuer: ${payload.iss}`);
+  }
+  if (payload.aud !== FIREBASE_PROJECT_ID) {
+    throw new Error(`Invalid audience: ${payload.aud}`);
+  }
+  if (!payload.exp || payload.exp + 300 < nowSec) {
+    throw new Error('Token expired');
+  }
+  if (!payload.sub) {
+    throw new Error('Token missing subject');
+  }
+  return payload;
+}
 
 /**
- * Verifies a Firebase ID token against Google's public JWKS and returns
- * normalized user info.
+ * Verifies a Firebase ID token against Google's public JWKS (with X.509 fallback)
+ * and returns normalized user info.
  */
 export async function verifyFirebaseToken(idToken) {
   if (!idToken) {
@@ -21,13 +70,21 @@ export async function verifyFirebaseToken(idToken) {
     return { uid, email: email.toLowerCase(), name, picture: '', emailVerified: true };
   }
 
-  const { payload } = await jwtVerify(idToken, FIREBASE_JWKS, {
-    issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
-    audience: FIREBASE_PROJECT_ID,
-    clockTolerance: 120
-  });
+  let payload;
+  try {
+    const verified = await jwtVerify(idToken, FIREBASE_JWKS, {
+      issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+      audience: FIREBASE_PROJECT_ID,
+      clockTolerance: 300
+    });
+    payload = verified.payload;
+  } catch (err) {
+    // Fallback to Google X.509 cert verification if jose remote JWKS fails
+    if (err?.code === 'ERR_JWT_EXPIRED') throw err;
+    payload = await verifyWithX509Fallback(idToken);
+  }
 
-  if (!payload.sub) {
+  if (!payload?.sub) {
     throw new Error('Token missing subject');
   }
 
@@ -78,7 +135,8 @@ export async function requireAuth(req, res, next) {
     req.user = user;
     next();
   } catch (err) {
-    console.warn('[auth] Token verify failed:', err?.code || '', err?.message || err);
-    return res.status(401).json({ error: 'Invalid or expired Firebase token' });
+    const detail = err?.code || err?.message || 'Verification failed';
+    console.warn('[auth] Token verify failed:', detail);
+    return res.status(401).json({ error: `Auth failed: ${detail}` });
   }
 }
