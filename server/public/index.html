@@ -28,12 +28,14 @@
       <nav id="landing-nav" class="landing-nav hidden">
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#features" class="nav-link">Features</a>
+        <a href="#contact" class="nav-link">Support</a>
         <button type="button" class="btn btn-wa-green btn-sm" data-google-signin>Sign in with Google</button>
       </nav>
 
       <div id="user-area" class="user-area hidden">
         <select id="household-select" class="household-select hidden" aria-label="Select Household"></select>
         <button id="btn-members" class="btn btn-ghost btn-sm" title="Household & Invites">👨‍👩‍👧 Family</button>
+        <button id="btn-open-support" class="btn btn-ghost btn-sm" title="Need Help?">💬 Help</button>
         <button id="btn-signout" class="btn btn-ghost btn-sm" title="Sign Out">Sign Out</button>
       </div>
     </header>
@@ -186,9 +188,42 @@
         <button type="button" class="btn btn-wa-green btn-lg" data-google-signin>Continue with Google →</button>
       </section>
 
+      <!-- Support & Contact Form -->
+      <section id="contact" class="wa-contact-section">
+        <div class="wa-contact-card">
+          <div class="wa-contact-info">
+            <span class="wa-eyebrow">NEED HELP?</span>
+            <h2>Contact Support</h2>
+            <p>
+              Having trouble pairing your Android TV, setting up permissions, or inviting your family?
+              Send us a message and we'll get back to your email.
+            </p>
+            <div class="wa-contact-badges">
+              <span>⚡ Fast email reply</span>
+              <span>📺 Android TV setup help</span>
+            </div>
+          </div>
+
+          <form id="form-contact-landing" class="stack-form wa-contact-form" data-contact-form>
+            <label class="field">
+              <span>Your Email</span>
+              <input name="email" type="email" placeholder="you@gmail.com" required maxlength="160" />
+            </label>
+            <label class="field">
+              <span>How can we help?</span>
+              <textarea name="message" rows="4" placeholder="Describe your question or issue..." required minlength="5" maxlength="4000"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Send Message</button>
+            <div class="contact-success hidden" data-contact-success>
+              ✅ Message sent! We've forwarded it to support and will reply to your email soon.
+            </div>
+          </form>
+        </div>
+      </section>
+
       <footer class="wa-footer">
         <span>Screen Time Control • <strong>tv.playz.id</strong></span>
-        <span>Built for Android TV &amp; family browsers</span>
+        <span>Need help? <a href="#contact" class="footer-link">Contact Support</a></span>
       </footer>
     </main>
 
@@ -321,6 +356,31 @@
           <input id="input-custom-minutes" type="number" min="1" max="720" value="45" required />
         </label>
         <button type="submit" class="btn btn-primary btn-block">Start Timer</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Support / Contact -->
+  <div id="modal-support" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Need Help? Contact Support</h3>
+        <button type="button" class="btn-close" data-close="modal-support">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0">Send us a message and we'll reply directly to your email.</p>
+      <form id="form-contact-modal" class="stack-form" data-contact-form>
+        <label class="field">
+          <span>Your Email</span>
+          <input id="input-support-email" name="email" type="email" placeholder="you@gmail.com" required maxlength="160" />
+        </label>
+        <label class="field">
+          <span>Message</span>
+          <textarea name="message" rows="4" placeholder="Tell us how we can help..." required minlength="5" maxlength="4000"></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Send Message</button>
+        <div class="contact-success hidden" data-contact-success>
+          ✅ Message sent! We'll reply to your email shortly.
+        </div>
       </form>
     </div>
   </div>

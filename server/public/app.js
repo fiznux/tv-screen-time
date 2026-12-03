@@ -324,6 +324,49 @@ el('form-create-household').addEventListener('submit', async (e) => {
 el('btn-open-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
 el('btn-empty-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
 el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
+el('btn-open-support')?.addEventListener('click', () => {
+  if (currentUser?.email) {
+    el('input-support-email').value = currentUser.email;
+  }
+  el('modal-support').classList.remove('hidden');
+});
+
+document.querySelectorAll('[data-contact-form]').forEach((form) => {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    const successBox = form.querySelector('[data-contact-success]');
+    const emailInput = form.querySelector('[name="email"]');
+    const msgInput = form.querySelector('[name="message"]');
+    const origLabel = btn.textContent;
+
+    try {
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      successBox?.classList.add('hidden');
+
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: emailInput.value.trim(),
+          message: msgInput.value.trim()
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to send message');
+
+      msgInput.value = '';
+      successBox?.classList.remove('hidden');
+      toast('Support message sent!');
+    } catch (err) {
+      toast(err.message || 'Failed to send message');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  });
+});
 
 el('btn-new-household').addEventListener('click', () => {
   el('modal-family').classList.add('hidden');

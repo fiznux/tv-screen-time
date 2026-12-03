@@ -582,7 +582,8 @@ body.is-landing .topbar {
 /* 16px font-size prevents iOS Safari auto-zoom on input focus */
 input[type="text"],
 input[type="email"],
-input[type="number"] {
+input[type="number"],
+textarea {
   width: 100%;
   padding: 12px 14px;
   min-height: 46px;
@@ -590,11 +591,14 @@ input[type="number"] {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
+  font-family: inherit;
   font-size: 16px;
   outline: none;
+  resize: vertical;
 }
 
-input:focus {
+input:focus,
+textarea:focus {
   border-color: var(--primary);
   background: #ffffff;
 }
@@ -892,4 +896,74 @@ input:focus {
   .wa-cta-banner .btn {
     width: 100%;
   }
+  .wa-contact-card {
+    grid-template-columns: 1fr;
+    padding: 24px 18px;
+  }
+}
+
+/* ── Support / Contact Form ── */
+.wa-contact-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  padding: 34px 32px;
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: 28px;
+  align-items: start;
+  box-shadow: 0 10px 30px rgba(17, 27, 33, 0.05);
+}
+
+.wa-contact-info h2 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3vw, 30px);
+  color: var(--text);
+}
+
+.wa-contact-info p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.wa-contact-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wa-contact-badges span {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--wa-mint);
+  color: var(--primary);
+}
+
+.wa-contact-form {
+  margin-top: 0;
+}
+
+.contact-success {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--success-bg);
+  border: 1px solid rgba(0, 128, 105, 0.25);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.footer-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-link:hover {
+  text-decoration: underline;
 }

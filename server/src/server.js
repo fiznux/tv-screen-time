@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import nodemailer from 'nodemailer';
 import {
   db,
   runInTransaction,
@@ -479,6 +480,103 @@ app.post('/api/tv/ack', (req, res) => {
 
   broadcastTvState(row.id);
   res.json({ ok: true });
+});
+
+// ══════════════════════════════════════════════════════════════
+// ✉️ Contact / Support Form (forwards to hafid.setiawan@gmail.com)
+// ══════════════════════════════════════════════════════════════
+const CONTACT_FORWARD_EMAIL = process.env.CONTACT_FORWARD_EMAIL || 'hafid.setiawan@gmail.com';
+const contactRateLimit = new Map();
+
+async function forwardContactEmail({ email, message, id }) {
+  const subject = `[tv.playz.id Support] Message from ${email}`;
+  const textBody = `New support message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nID: ${id}\n\nMessage:\n${message}\n`;
+
+  // Option 1: SMTP / Gmail App Password
+  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
+  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
+  if (smtpUser && smtpPass) {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT || 465),
+      secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
+      auth: { user: smtpUser, pass: smtpPass }
+    });
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM || `"Screen Time Control Support" <${smtpUser}>`,
+      to: CONTACT_FORWARD_EMAIL,
+      replyTo: email,
+      subject,
+      text: textBody
+    });
+    return true;
+  }
+
+  // Option 2: Resend HTTP API
+  if (process.env.RESEND_API_KEY) {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM || 'Screen Time Control <onboarding@resend.dev>',
+        to: [CONTACT_FORWARD_EMAIL],
+        reply_to: email,
+        subject,
+        text: textBody
+      })
+    });
+    if (!r.ok) {
+      throw new Error(`Resend failed (${r.status})`);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+app.post('/api/contact', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const message = String(req.body?.message || '').trim();
+  const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  if (!message || message.length < 5 || message.length > 4000) {
+    return res.status(400).json({ error: 'Please enter a message (at least 5 characters).' });
+  }
+
+  const now = Date.now();
+  const prev = contactRateLimit.get(ip) || 0;
+  if (ip && now - prev < 15_000) {
+    return res.status(429).json({ error: 'Please wait a few seconds before sending another message.' });
+  }
+  if (ip) contactRateLimit.set(ip, now);
+
+  const id = generateId('msg_');
+  let forwarded = 0;
+
+  try {
+    const sent = await forwardContactEmail({ email, message, id });
+    forwarded = sent ? 1 : 0;
+  } catch (err) {
+    console.error('[contact] Email forward failed:', err?.message || err);
+  }
+
+  db.prepare(`
+    INSERT INTO contact_messages (id, email, message, ip, forwarded, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(id, email, message, ip, forwarded, now);
+
+  res.status(201).json({
+    ok: true,
+    id,
+    forwarded: Boolean(forwarded),
+    forwardTo: CONTACT_FORWARD_EMAIL
+  });
 });
 
 // ── Static Web App & SPA Fallback ──

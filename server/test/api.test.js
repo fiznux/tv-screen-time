@@ -132,4 +132,16 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   });
   assert.equal(unlockRes.status, 200);
   assert.equal(unlockRes.data.tv.isLocked, false);
+
+  // 11. Contact support form
+  const contactRes = await api('/api/contact', {
+    method: 'POST',
+    body: {
+      email: 'parent@example.com',
+      message: 'Need help pairing our Living Room TV.'
+    }
+  });
+  assert.equal(contactRes.status, 201);
+  assert.equal(contactRes.data.ok, true);
+  assert.equal(contactRes.data.forwardTo, 'hafid.setiawan@gmail.com');
 });

@@ -10,6 +10,14 @@ services:
       - DATA_DIR=/app/data
       - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-tv-easy-control}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://tv.playz.id}
+      - CONTACT_FORWARD_EMAIL=${CONTACT_FORWARD_EMAIL:-hafid.setiawan@gmail.com}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-465}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - GMAIL_USER=${GMAIL_USER:-}
+      - GMAIL_APP_PASSWORD=${GMAIL_APP_PASSWORD:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

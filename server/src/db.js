@@ -92,6 +92,15 @@ db.exec(`
     expires_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS contact_messages (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    message TEXT NOT NULL,
+    ip TEXT,
+    forwarded INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_tvs_household ON tvs(household_id);
   CREATE INDEX IF NOT EXISTS idx_tvs_active_timer ON tvs(is_locked, is_paused, timer_ends_at);
   CREATE INDEX IF NOT EXISTS idx_members_uid ON household_members(uid);
