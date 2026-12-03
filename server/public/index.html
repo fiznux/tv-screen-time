@@ -121,14 +121,49 @@
 
           <article class="wa-step-card">
             <div class="step-num">2</div>
-            <h3>Pair your Android TV</h3>
-            <p>Open <em>Screen Time Control</em> on your TV, tap <strong>+ Add TV</strong> on your phone, and enter the 6-digit code.</p>
+            <h3>Pair your TV or Android phone</h3>
+            <p>Open <em>Screen Time Control</em> on your TV or kid's phone, tap <strong>+ Add Device</strong> on your phone, and enter the 6-digit code.</p>
           </article>
 
           <article class="wa-step-card">
             <div class="step-num">3</div>
             <h3>Share with your partner</h3>
-            <p>Send an invite link to your spouse. Both phones stay synced in real time and control every TV together.</p>
+            <p>Send an invite link to your spouse. Both phones stay synced in real time and control every device together.</p>
+          </article>
+        </div>
+
+        <!-- Detailed Setup Instructions: TV vs Smartphone -->
+        <div class="setup-guides-grid">
+          <article class="setup-guide-card">
+            <div class="setup-guide-head">
+              <span class="setup-icon">📺</span>
+              <div>
+                <h3>Android TV Setup</h3>
+                <span class="muted">Google TV / Android TV Box</span>
+              </div>
+            </div>
+            <ol class="setup-list">
+              <li>Install &amp; open <strong>Screen Time Control</strong> on your Android TV.</li>
+              <li>On the TV screen, select <strong>Grant Display Over Apps</strong> and turn it <strong>ON</strong> (required to lock over YouTube &amp; Netflix).</li>
+              <li><em>Optional:</em> Tap <strong>Enable TV Screenshot</strong> if you want live screen previews, or <strong>Enable Lock Guard</strong> (Accessibility) for strict lock enforcement.</li>
+              <li>Open <strong>tv.playz.id</strong> on your phone, tap <strong>+ Add Device</strong> → choose <strong>Android TV</strong>, and enter the 6-digit code shown on the TV.</li>
+            </ol>
+          </article>
+
+          <article class="setup-guide-card">
+            <div class="setup-guide-head">
+              <span class="setup-icon">📱</span>
+              <div>
+                <h3>Android Smartphone / Tablet Setup</h3>
+                <span class="muted">Kid's Phone or Shared Family Tablet</span>
+              </div>
+            </div>
+            <ol class="setup-list">
+              <li>Install &amp; open <strong>Screen Time Control</strong> on the child's Android phone or tablet (it auto-detects Phone mode).</li>
+              <li>Tap <strong>Grant Display Over Apps</strong> and allow permission so the lock screen stays above games, TikTok, and YouTube.</li>
+              <li>In Android Settings → <strong>Battery</strong>, set the app to <strong>Unrestricted</strong> so Android doesn't pause the timer in the background.</li>
+              <li><em>Optional:</em> Enable <strong>Lock Guard (Accessibility)</strong> &amp; <strong>TV/Screen Screenshot</strong>, then pair on your parent phone via <strong>+ Add Device</strong> → <strong>Android Phone / Tablet</strong>.</li>
+            </ol>
           </article>
         </div>
       </section>
@@ -282,7 +317,8 @@
           <h2 id="dash-hh-name">My Household</h2>
           <p class="muted" id="dash-hh-meta">0 TVs paired • Live sync</p>
         </div>
-        <div class="dash-actions">
+        <div class="dash-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-open-setup-guide" class="btn btn-ghost">📖 Setup Guide</button>
           <button id="btn-open-add-tv" class="btn btn-primary">+ Add Device</button>
         </div>
       </div>
@@ -320,8 +356,39 @@
           <span>Device Name</span>
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
         </label>
-        <button type="submit" class="btn btn-primary btn-block">Pair TV</button>
+        <button type="submit" class="btn btn-primary btn-block">Pair Device</button>
+        <button type="button" id="btn-add-modal-guide" class="btn btn-ghost btn-sm btn-block">📖 Need setup instructions for TV or Phone?</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Setup Instructions (TV & Smartphone) -->
+  <div id="modal-setup-guide" class="modal hidden">
+    <div class="modal-card modal-screenshot-card">
+      <div class="modal-head">
+        <h3>Device Setup Instructions</h3>
+        <button type="button" class="btn-close" data-close="modal-setup-guide">✕</button>
+      </div>
+      <div class="setup-modal-body">
+        <div class="setup-modal-block">
+          <h4>📺 Android TV</h4>
+          <ol class="setup-list">
+            <li>Open <strong>Screen Time Control</strong> on the TV.</li>
+            <li>Tap <strong>Grant Display Over Apps</strong> and allow it.</li>
+            <li><em>Optional:</em> Enable <strong>TV Screenshot</strong> &amp; <strong>Lock Guard</strong>.</li>
+            <li>Enter the 6-digit code in <strong>+ Add Device</strong> → <strong>Android TV</strong>.</li>
+          </ol>
+        </div>
+        <div class="setup-modal-block">
+          <h4>📱 Android Smartphone / Tablet</h4>
+          <ol class="setup-list">
+            <li>Install &amp; open <strong>Screen Time Control</strong> on the child's phone.</li>
+            <li>Tap <strong>Grant Display Over Apps</strong> and allow it.</li>
+            <li>Set Battery usage to <strong>Unrestricted</strong> in Android Settings so timers stay active.</li>
+            <li><em>Optional:</em> Enable <strong>Lock Guard (Accessibility)</strong>, then enter the 6-digit code in <strong>+ Add Device</strong> → <strong>Android Phone / Tablet</strong>.</li>
+          </ol>
+        </div>
+      </div>
     </div>
   </div>
 

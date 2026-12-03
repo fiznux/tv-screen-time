@@ -12,6 +12,21 @@ Multi-user, multi-TV Screen Time Control system:
 TUNNEL_TOKEN=your-cloudflare-tunnel-token docker compose up -d --build
 ```
 
-## Android TV Flavors
+## Android App Flavors
 - **Play Store safe**: `./gradlew assemblePlaystoreRelease` (or `bundlePlaystoreRelease` for AAB)
 - **Full (Overlay + Accessibility Lock Guard)**: `./gradlew assembleFullRelease`
+
+## Device Setup Instructions
+
+### 📺 Android TV Setup
+1. Install and open **Screen Time Control** on your Android TV.
+2. Select **Grant Display Over Apps** and turn it **ON** (allows locking over YouTube & Netflix).
+3. *(Optional)* Tap **Enable TV Screenshot** for live parent previews, or **Enable Lock Guard** (`full` flavor) for Accessibility enforcement.
+4. Open `https://tv.playz.id` on your phone, sign in with Google, tap **+ Add Device → Android TV**, and enter the 6-digit code shown on the TV.
+
+### 📱 Android Smartphone / Tablet Setup
+1. Install and open **Screen Time Control** on the child's Android smartphone or tablet (the app automatically detects Phone mode).
+2. Tap **Grant Display Over Apps** and allow permission.
+3. In Android **Settings → Apps → Screen Time Control → Battery**, choose **Unrestricted** so Android does not kill the background timer.
+4. *(Optional)* Enable **Lock Guard (Accessibility)** (`full` flavor) and **Enable TV Screenshot**.
+5. On your parent phone at `https://tv.playz.id`, tap **+ Add Device → Android Phone / Tablet** and enter the 6-digit code.

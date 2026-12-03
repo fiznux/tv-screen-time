@@ -338,6 +338,11 @@ el('form-create-household').addEventListener('submit', async (e) => {
 
 el('btn-open-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
 el('btn-empty-add-tv').addEventListener('click', () => el('modal-add-tv').classList.remove('hidden'));
+el('btn-open-setup-guide')?.addEventListener('click', () => el('modal-setup-guide').classList.remove('hidden'));
+el('btn-add-modal-guide')?.addEventListener('click', () => {
+  el('modal-add-tv').classList.add('hidden');
+  el('modal-setup-guide').classList.remove('hidden');
+});
 el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
 el('btn-open-support')?.addEventListener('click', () => {
   if (currentUser?.email) {
