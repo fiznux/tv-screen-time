@@ -954,9 +954,21 @@ app.post('/api/billing/checkout', requireAuth, (req, res) => {
 });
 
 // ── Static Web App & SPA Fallback ──
+app.get('/android-tv-parental-control', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.sendFile(path.join(PUBLIC_DIR, 'android-tv-parental-control.html'));
+});
+app.get('/kids-phone-screen-time', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.sendFile(path.join(PUBLIC_DIR, 'kids-phone-screen-time.html'));
+});
 app.use(express.static(PUBLIC_DIR, {
-  setHeaders: (res) => {
-    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  setHeaders: (res, filePath) => {
+    if (/\.(svg|png|jpg|jpeg|webp|css|js|webmanifest)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
   }
 }));
 app.get('*', (req, res, next) => {
