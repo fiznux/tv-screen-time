@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.provider.Settings
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -14,10 +15,12 @@ import android.widget.TextView
 class LockOverlayManager(private val context: Context) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var overlayView: View? = null
+    private var warningView: View? = null
 
     fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
 
     fun showLock(tvName: String) {
+        hideWarning()
         // 1. Show SYSTEM_ALERT_WINDOW overlay if granted (Play-Store-safe over Netflix/YouTube)
         if (canDrawOverlays() && overlayView == null) {
             try {
@@ -83,6 +86,68 @@ class LockOverlayManager(private val context: Context) {
         try {
             context.startActivity(intent)
         } catch (_: Exception) {
+        }
+    }
+
+    fun showWarning(remainingSeconds: Int, urgent: Boolean) {
+        if (!canDrawOverlays()) return
+        val mins = remainingSeconds / 60
+        val secs = remainingSeconds % 60
+        val timeText = String.format("%02d:%02d", mins, secs)
+        val label = if (urgent) {
+            "Locking in $timeText"
+        } else {
+            "$timeText left • Wrap up soon"
+        }
+
+        if (warningView == null) {
+            try {
+                val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+                }
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.END
+                    x = 28
+                    y = 36
+                }
+                val view = LayoutInflater.from(context).inflate(R.layout.overlay_warning, null)
+                wm.addView(view, params)
+                warningView = view
+            } catch (_: Exception) {
+                return
+            }
+        }
+
+        warningView?.let { v ->
+            v.setBackgroundResource(if (urgent) R.drawable.bg_warning_urgent else R.drawable.bg_warning_amber)
+            v.findViewById<TextView>(R.id.txtWarningLabel)?.text = label
+            // Gentle visual pulse during the final 10 seconds
+            if (remainingSeconds <= 10) {
+                v.alpha = if (remainingSeconds % 2 == 0) 1.0f else 0.72f
+            } else {
+                v.alpha = 1.0f
+            }
+        }
+    }
+
+    fun hideWarning() {
+        warningView?.let { view ->
+            try {
+                wm.removeView(view)
+            } catch (_: Exception) {
+            }
+            warningView = null
         }
     }
 

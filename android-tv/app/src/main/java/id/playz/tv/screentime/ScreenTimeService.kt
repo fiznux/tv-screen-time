@@ -163,6 +163,11 @@ class ScreenTimeService : Service() {
             overlay.showLock(state.tvName)
         } else {
             overlay.hideLock()
+            if (!state.isPaused && state.remainingSeconds in 1..120) {
+                overlay.showWarning(state.remainingSeconds, state.remainingSeconds <= 30)
+            } else {
+                overlay.hideWarning()
+            }
         }
     }
 
@@ -197,6 +202,7 @@ class ScreenTimeService : Service() {
         isRunning = false
         mainHandler.removeCallbacksAndMessages(null)
         webSocket?.close(1000, null)
+        overlay.hideWarning()
         overlay.hideLock()
         super.onDestroy()
     }
