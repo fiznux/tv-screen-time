@@ -551,6 +551,27 @@ el('btn-recheck-invites')?.addEventListener('click', async () => {
   }
 });
 
+function toSlug(val) {
+  return String(val || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36);
+}
+
+let hhSlugEdited = false;
+
+el('input-hh-name')?.addEventListener('input', (e) => {
+  if (hhSlugEdited) return;
+  const slugEl = el('input-hh-slug');
+  if (slugEl) slugEl.value = toSlug(e.target.value);
+});
+
+el('input-hh-slug')?.addEventListener('input', (e) => {
+  const cleaned = toSlug(e.target.value);
+  hhSlugEdited = cleaned.length > 0;
+});
+
 el('form-create-household').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
@@ -560,6 +581,7 @@ el('form-create-household').addEventListener('submit', async (e) => {
       method: 'POST',
       body: JSON.stringify({ name, slug })
     });
+    hhSlugEdited = false;
     households.push(created);
     trackEvent('household_created', { source: households.length === 1 ? 'onboarding' : 'modal' });
     await openHousehold(created.slug);
