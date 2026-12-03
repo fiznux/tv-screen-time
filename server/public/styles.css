@@ -34,7 +34,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: contain;
 }
@@ -157,54 +157,146 @@ body.is-landing .topbar {
 .wa-hero {
   background: #ffffff;
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 28px;
-  padding: 38px 32px;
+  border: 1px solid rgba(17, 27, 33, 0.08);
+  border-radius: 32px;
+  padding: 52px 44px;
   display: grid;
-  grid-template-columns: 1.12fr 0.88fr;
-  gap: 28px;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 40px;
   align-items: center;
-  box-shadow: 0 18px 46px rgba(17, 27, 33, 0.07);
-  background-image: radial-gradient(circle at 90% 15%, rgba(37, 211, 102, 0.18), transparent 48%);
+  box-shadow: 0 2px 6px rgba(17, 27, 33, 0.03), 0 24px 60px rgba(17, 27, 33, 0.07);
+  background-image:
+    radial-gradient(circle at 88% 18%, rgba(37, 211, 102, 0.14), transparent 44%),
+    radial-gradient(circle at 12% 92%, rgba(0, 128, 105, 0.06), transparent 42%);
 }
 
 .wa-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: var(--wa-mint);
-  border: 1px solid rgba(0, 128, 105, 0.25);
+  background: #eafdf0;
+  border: 1px solid rgba(0, 128, 105, 0.18);
   color: var(--primary);
   font-size: 12px;
   font-weight: 700;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wa-green);
+  box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.22);
 }
 
 .wa-hero h1 {
-  margin: 0 0 12px;
-  font-size: clamp(28px, 4.4vw, 46px);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  font-size: clamp(32px, 4.3vw, 50px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   color: var(--text);
 }
 
 .wa-hero-sub {
-  margin: 0 0 22px;
+  margin: 0 0 26px;
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 17px;
+  line-height: 1.6;
 }
 
 .wa-hero-ctas {
   display: flex;
   flex-wrap: wrap;
+  gap: 12px;
+}
+
+.wa-trust-row {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.wa-trust-row .dot {
+  opacity: 0.4;
+}
+
+.wa-hero-visual {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 18px;
+}
+
+.phone-frame {
+  width: 100%;
+  max-width: 310px;
+  background: #ffffff;
+  border: 6px solid #e7ecee;
+  border-radius: 36px;
+  padding: 12px 12px 16px;
+  box-shadow: 0 20px 50px rgba(17, 27, 33, 0.12);
+}
+
+.phone-notch {
+  width: 74px;
+  height: 6px;
+  border-radius: 999px;
+  background: #d8dfe2;
+  margin: 0 auto 12px;
+}
+
+.phone-screen {
+  background: var(--wa-cream);
+  border-radius: 24px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.wa-hero-note {
-  margin: 14px 0 0;
+.phone-app-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 13px;
-  color: var(--muted);
+  font-weight: 700;
+  padding: 2px 4px 6px;
+}
+
+.phone-live-tag {
+  color: var(--primary);
+  font-size: 11px;
+  background: #eafdf0;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.floating-pair-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  background: var(--primary);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 26px rgba(0, 128, 105, 0.28);
+}
+
+.floating-pair-badge strong {
+  font-size: 18px;
+  letter-spacing: 1.5px;
 }
 
 .btn-wa-green {
@@ -407,9 +499,38 @@ body.is-landing .topbar {
   line-height: 1.55;
 }
 
-.feat-icon {
-  font-size: 28px;
-  margin-bottom: 10px;
+.feat-svg,
+.setup-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #eafdf0;
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.setup-guide-head .setup-icon {
+  margin-bottom: 0;
+}
+
+.wa-step-card,
+.wa-feature-card,
+.setup-guide-card {
+  background: #ffffff;
+  border: 1px solid rgba(17, 27, 33, 0.08);
+  border-radius: 24px;
+  padding: 26px;
+  box-shadow: 0 1px 3px rgba(17, 27, 33, 0.03), 0 10px 28px rgba(17, 27, 33, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.wa-feature-card:hover,
+.setup-guide-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(17, 27, 33, 0.04), 0 16px 36px rgba(17, 27, 33, 0.07);
 }
 
 .wa-feature-card code {

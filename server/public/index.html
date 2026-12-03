@@ -11,6 +11,9 @@
   <meta property="og:title" content="Screen Time Control — Family TV Timer & Remote Lock" />
   <meta property="og:description" content="Control every Android TV in your home from your phone browser. Pair in seconds with a 6-digit code." />
   <meta name="theme-color" content="#fcf5eb" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -42,16 +45,18 @@
       </div>
     </header>
 
-    <!-- View 0: WhatsApp-style Promotional Landing Page -->
+    <!-- View 0: Modern WhatsApp-Inspired Light Landing Page -->
     <main id="view-landing" class="landing-page hidden">
       <!-- Hero Showcase -->
       <section class="wa-hero">
         <div class="wa-hero-copy">
-          <div class="wa-badge">100% Browser-Based for Parents</div>
-          <h1>Manage family TV &amp; Android phone time from any browser.</h1>
+          <div class="wa-badge">
+            <span class="pulse-dot"></span>
+            <span>100% Browser-Based • No Parent App Needed</span>
+          </div>
+          <h1>Calm, effortless screen time for every TV &amp; phone.</h1>
           <p class="wa-hero-sub">
-            Start a timer, add 5 bonus minutes, pause, view a live screenshot, or lock every Android TV and kid's Android phone in one tap.
-            No parent app to install — just open <strong>tv.playz.id</strong>.
+            Set daily limits, lock screens in one tap, or preview what's playing — right from Safari or Chrome on your phone.
           </p>
           <div class="wa-hero-ctas">
             <button type="button" class="btn btn-wa-green btn-lg" data-google-signin>
@@ -61,76 +66,92 @@
                 <path fill="#111B21" d="M5.03 14.02A7.18 7.18 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"/>
                 <path fill="#111B21" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.83 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"/>
               </svg>
-              <span>Get Started with Google</span>
+              <span>Continue with Google</span>
             </button>
-            <a href="#how-it-works" class="btn btn-wa-outline btn-lg">See How It Works ↓</a>
+            <a href="#how-it-works" class="btn btn-wa-outline btn-lg">See How It Works</a>
           </div>
-          <p class="wa-hero-note">Free for families • Works on iPhone, Android &amp; Desktop</p>
+          <div class="wa-trust-row">
+            <span>Free to start</span>
+            <span class="dot">•</span>
+            <span>Works on Android TV &amp; Phones</span>
+            <span class="dot">•</span>
+            <span>Co-parent sync</span>
+          </div>
         </div>
 
-        <!-- Live Phone & TV Preview Mockup -->
-        <div class="wa-hero-mockup" aria-hidden="true">
-          <div class="mockup-card">
-            <div class="mockup-row">
-              <div>
-                <div class="mockup-tv-name">Living Room TV</div>
-                <span class="mockup-pill online">● Online • Awake</span>
+        <!-- Sleek Phone Frame Mockup -->
+        <div class="wa-hero-visual" aria-hidden="true">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="phone-app-bar">
+                <span>Smith Family</span>
+                <span class="phone-live-tag">● Live</span>
               </div>
-              <div class="mockup-timer">18:42</div>
-            </div>
-            <div class="mockup-btns">
-              <span class="m-btn green">10 min</span>
-              <span class="m-btn dark">+5 min</span>
-              <span class="m-btn red">🔒 Lock</span>
+
+              <div class="mockup-card">
+                <div class="mockup-row">
+                  <div>
+                    <div class="mockup-tv-name">Living Room TV</div>
+                    <span class="mockup-pill online">Online • Daily 60m</span>
+                  </div>
+                  <div class="mockup-timer">18:42</div>
+                </div>
+                <div class="mockup-btns">
+                  <span class="m-btn green">+10m</span>
+                  <span class="m-btn dark">Pause</span>
+                  <span class="m-btn red">Lock</span>
+                </div>
+              </div>
+
+              <div class="mockup-card locked">
+                <div class="mockup-row">
+                  <div>
+                    <div class="mockup-tv-name">Kid's Phone</div>
+                    <span class="mockup-pill locked">Locked • Resets 06:00</span>
+                  </div>
+                  <div class="mockup-timer locked-txt">LOCKED</div>
+                </div>
+                <div class="mockup-btns">
+                  <span class="m-btn teal">Unlock</span>
+                  <span class="m-btn dark">+15m</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="mockup-card locked">
-            <div class="mockup-row">
-              <div>
-                <div class="mockup-tv-name">Kids Room TV</div>
-                <span class="mockup-pill locked">● Online • Locked</span>
-              </div>
-              <div class="mockup-timer locked-txt">LOCKED</div>
-            </div>
-            <div class="mockup-btns">
-              <span class="m-btn teal">🔓 Unlock</span>
-              <span class="m-btn dark">+15 min</span>
-            </div>
-          </div>
-
-          <div class="mockup-pair-chip">
-            <span>Pair code on TV:</span>
+          <div class="floating-pair-badge">
+            <span>Pair Code</span>
             <strong>482-915</strong>
           </div>
         </div>
       </section>
 
-      <!-- How Easy It Is (3 Steps) -->
+      <!-- How Easy It Is (3 Steps + TV/Phone Setup) -->
       <section id="how-it-works" class="wa-section">
         <div class="wa-section-head">
           <span class="wa-eyebrow">SIMPLE SETUP</span>
-          <h2>Up and running in under 60 seconds</h2>
-          <p>No complicated router settings, no VPN, and nothing for parents to install on their phones.</p>
+          <h2>Up and running in 60 seconds</h2>
+          <p>No router config, no VPN, and nothing for parents to download on their own phones.</p>
         </div>
 
         <div class="wa-steps-grid">
           <article class="wa-step-card">
-            <div class="step-num">1</div>
-            <h3>Sign in on your phone</h3>
-            <p>Open <strong>tv.playz.id</strong> in Safari or Chrome and sign in with Google to create your family Household.</p>
+            <div class="step-num">01</div>
+            <h3>Sign in on your browser</h3>
+            <p>Open <strong>tv.playz.id</strong> in Safari or Chrome and sign in with Google to create your family workspace.</p>
           </article>
 
           <article class="wa-step-card">
-            <div class="step-num">2</div>
-            <h3>Pair your TV or Android phone</h3>
-            <p>Open <em>Screen Time Control</em> on your TV or kid's phone, tap <strong>+ Add Device</strong> on your phone, and enter the 6-digit code.</p>
+            <div class="step-num">02</div>
+            <h3>Pair TV or Android phone</h3>
+            <p>Open <em>Screen Time Control</em> on the device, tap <strong>+ Add Device</strong>, and enter the 6-digit code.</p>
           </article>
 
           <article class="wa-step-card">
-            <div class="step-num">3</div>
+            <div class="step-num">03</div>
             <h3>Share with your partner</h3>
-            <p>Send an invite link to your spouse. Both phones stay synced in real time and control every device together.</p>
+            <p>Invite your spouse with one link. Both phones stay synced in real time and manage all devices together.</p>
           </article>
         </div>
 
@@ -138,7 +159,9 @@
         <div class="setup-guides-grid">
           <article class="setup-guide-card">
             <div class="setup-guide-head">
-              <span class="setup-icon">📺</span>
+              <div class="setup-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+              </div>
               <div>
                 <h3>Android TV Setup</h3>
                 <span class="muted">Google TV / Android TV Box</span>
@@ -146,31 +169,33 @@
             </div>
             <ol class="setup-list">
               <li>Install &amp; open <strong>Screen Time Control</strong> on your Android TV.</li>
-              <li>On the TV screen, select <strong>Grant Display Over Apps</strong> and turn it <strong>ON</strong> (required to lock over YouTube &amp; Netflix).</li>
-              <li><em>Optional:</em> Tap <strong>Enable TV Screenshot</strong> if you want live screen previews, or <strong>Enable Lock Guard</strong> (Accessibility) for strict lock enforcement.</li>
-              <li>Open <strong>tv.playz.id</strong> on your phone, tap <strong>+ Add Device</strong> → choose <strong>Android TV</strong>, and enter the 6-digit code shown on the TV.</li>
+              <li>Select <strong>Grant Display Over Apps</strong> and turn it <strong>ON</strong> so the lock screen stays over YouTube &amp; Netflix.</li>
+              <li><em>Optional:</em> Tap <strong>Enable TV Screenshot</strong> for live previews, or <strong>Lock Guard</strong> for strict enforcement.</li>
+              <li>Open <strong>tv.playz.id</strong> on your phone, tap <strong>+ Add Device → Android TV</strong>, and enter the 6-digit code.</li>
             </ol>
           </article>
 
           <article class="setup-guide-card">
             <div class="setup-guide-head">
-              <span class="setup-icon">📱</span>
+              <div class="setup-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </div>
               <div>
-                <h3>Android Smartphone / Tablet Setup</h3>
-                <span class="muted">Kid's Phone or Shared Family Tablet</span>
+                <h3>Android Phone / Tablet Setup</h3>
+                <span class="muted">Kid's Phone or Shared Tablet</span>
               </div>
             </div>
             <ol class="setup-list">
-              <li>Install &amp; open <strong>Screen Time Control</strong> on the child's Android phone or tablet (it auto-detects Phone mode).</li>
-              <li>Tap <strong>Grant Display Over Apps</strong> and allow permission so the lock screen stays above games, TikTok, and YouTube.</li>
-              <li>In Android Settings → <strong>Battery</strong>, set the app to <strong>Unrestricted</strong> so Android doesn't pause the timer in the background.</li>
-              <li><em>Optional:</em> Enable <strong>Lock Guard (Accessibility)</strong> &amp; <strong>TV/Screen Screenshot</strong>, then pair on your parent phone via <strong>+ Add Device</strong> → <strong>Android Phone / Tablet</strong>.</li>
+              <li>Install &amp; open <strong>Screen Time Control</strong> on the child's Android device (auto-detects Phone mode).</li>
+              <li>Tap <strong>Grant Display Over Apps</strong> to keep the lock screen above games, TikTok, and YouTube.</li>
+              <li>In Android Settings → <strong>Battery</strong>, choose <strong>Unrestricted</strong> so timers stay active in the background.</li>
+              <li>Pair via <strong>+ Add Device → Android Phone / Tablet</strong> and optionally set a daily auto-reset schedule.</li>
             </ol>
           </article>
         </div>
       </section>
 
-      <!-- Features Grid -->
+      <!-- Features Grid (Clean Inline SVGs) -->
       <section id="features" class="wa-section">
         <div class="wa-section-head">
           <span class="wa-eyebrow">BUILT FOR FAMILIES</span>
@@ -179,39 +204,51 @@
 
         <div class="wa-features-grid">
           <article class="wa-feature-card">
-            <div class="feat-icon">📱</div>
-            <h3>Zero Phone App Needed</h3>
-            <p>Works directly in any mobile or desktop browser. Bookmark your Household link like <code>tv.playz.id/family</code>.</p>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
+            <h3>Zero Parent App Needed</h3>
+            <p>Works directly in any phone or laptop browser. Bookmark your family link like <code>tv.playz.id/family</code>.</p>
           </article>
 
           <article class="wa-feature-card">
-            <div class="feat-icon">📺</div>
-            <h3>Multi-TV Dashboard</h3>
-            <p>See every TV at a glance — online/offline, awake/asleep, locked status, and live countdowns.</p>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <h3>Daily Auto-Lock &amp; Reset</h3>
+            <p>Give 60 minutes per day. Devices lock automatically when time runs out and unlock the next morning.</p>
           </article>
 
           <article class="wa-feature-card">
-            <div class="feat-icon">⏱️</div>
-            <h3>One-Tap Timers &amp; Lock</h3>
-            <p>Give 10 minutes, set a custom timer, add +5 bonus minutes, pause for dinner, or lock immediately.</p>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <h3>Live Screen Preview</h3>
+            <p>Tap screenshot on any paired TV or Android phone to check what's on screen right from your phone.</p>
           </article>
 
           <article class="wa-feature-card">
-            <div class="feat-icon">👨‍👩‍👧</div>
-            <h3>Shared Co-Parent Control</h3>
-            <p>Invite your spouse by email or link. Changes made on one phone appear instantly on the other.</p>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <h3>Co-Parent Sharing</h3>
+            <p>Invite your spouse by email or link. Both parents see live countdowns and share instant control.</p>
           </article>
 
           <article class="wa-feature-card">
-            <div class="feat-icon">🔌</div>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
             <h3>Reboot &amp; Unplug Proof</h3>
-            <p>The Android TV app remembers active locks and timers even if the TV is unplugged or restarted.</p>
+            <p>Timers and lock states persist across power unplugs and restarts so kids can't bypass limits.</p>
           </article>
 
           <article class="wa-feature-card">
-            <div class="feat-icon">🛡️</div>
-            <h3>Play-Store-Safe &amp; Full Modes</h3>
-            <p>Supports both overlay lock enforcement and optional Accessibility Lock Guard so YouTube &amp; Netflix stay locked.</p>
+            <div class="feat-svg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>One-Tap Instant Controls</h3>
+            <p>Start 10 minutes, set custom timers, add +5 bonus minutes, pause for dinner, or lock immediately.</p>
           </article>
         </div>
       </section>
