@@ -985,6 +985,14 @@ app.get('/kids-phone-screen-time', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.sendFile(path.join(PUBLIC_DIR, 'kids-phone-screen-time.html'));
 });
+app.get('/privacy-policy', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.sendFile(path.join(PUBLIC_DIR, 'privacy-policy.html'));
+});
+app.get('/terms-of-service', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.sendFile(path.join(PUBLIC_DIR, 'terms-of-service.html'));
+});
 app.use(express.static(PUBLIC_DIR, {
   setHeaders: (res, filePath) => {
     if (/\.(svg|png|jpg|jpeg|webp|css|js|webmanifest)$/i.test(filePath)) {
