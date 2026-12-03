@@ -165,7 +165,7 @@ async function openHousehold(slug) {
   }
   updatePlanBadge(activeHousehold.plan);
   renderTvs();
-  renderMembers(data.members || []);
+  renderMembers(data.members || [], data.invites || []);
   showView('view-dashboard');
   connectHouseholdWs(activeHousehold.slug);
 }
@@ -263,8 +263,9 @@ function renderTvs() {
   }).join('');
 }
 
-function renderMembers(members) {
-  el('family-members-list').innerHTML = members.map((m) => `
+function renderMembers(members, invites = []) {
+  const memberEmails = new Set(members.map((m) => String(m.email || '').toLowerCase()));
+  const memberHtml = members.map((m) => `
     <div class="member-row">
       <div>
         <strong>${escapeHtml(m.name || m.email)}</strong>
@@ -273,6 +274,25 @@ function renderMembers(members) {
       <span class="pill">${escapeHtml(m.role)}</span>
     </div>
   `).join('');
+
+  const pendingHtml = invites
+    .filter((inv) => inv.invited_email && !memberEmails.has(String(inv.invited_email).toLowerCase()))
+    .map((inv) => `
+      <div class="member-row">
+        <div>
+          <strong>${escapeHtml(inv.invited_email)}</strong>
+          <div class="muted" style="font-size:12px">Waiting to sign in at tv.playz.id</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="pill paused">Pending</span>
+          ${activeHousehold?.role === 'owner'
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-revoke-invite="${escapeHtml(inv.token)}" style="min-height:28px; padding:2px 8px;">✕</button>`
+            : ''}
+        </div>
+      </div>
+    `).join('');
+
+  el('family-members-list').innerHTML = memberHtml + pendingHtml;
 }
 
 async function connectHouseholdWs(slug) {
@@ -614,14 +634,36 @@ el('form-add-tv').addEventListener('submit', async (e) => {
 el('form-invite').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    const email = el('input-invite-email').value.trim() || null;
+    const email = el('input-invite-email').value.trim();
     const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/invites`, {
       method: 'POST',
       body: JSON.stringify({ email })
     });
+    el('input-invite-email').value = '';
     el('invite-url-output').value = res.inviteUrl;
+    const banner = el('invite-status-banner');
+    if (banner) {
+      banner.textContent = res.addedImmediately
+        ? `✓ ${email} added to ${activeHousehold.name}!`
+        : `✓ ${email} invited! Just tell them to open tv.playz.id and sign in with Google (or share the link below).`;
+    }
     el('invite-result-box').classList.remove('hidden');
-    toast('Invite link ready!');
+    await openHousehold(activeHousehold.slug);
+    toast(res.addedImmediately ? 'Partner added!' : 'Partner invited!');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+el('family-members-list')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-revoke-invite]');
+  if (!btn || !activeHousehold) return;
+  try {
+    await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/invites/${encodeURIComponent(btn.dataset.revokeInvite)}`, {
+      method: 'DELETE'
+    });
+    await openHousehold(activeHousehold.slug);
+    toast('Invite revoked');
   } catch (err) {
     toast(err.message);
   }

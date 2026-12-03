@@ -306,6 +306,7 @@ app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
   `).run(token, household.id, invitedEmail, req.user.uid, now, expiresAt);
 
   // If that user already signed in before, add them right away too
+  let addedImmediately = false;
   if (invitedEmail) {
     const existingUser = db.prepare('SELECT uid, email FROM users WHERE LOWER(email) = LOWER(?)').get(invitedEmail);
     if (existingUser) {
@@ -313,12 +314,14 @@ app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
         INSERT OR IGNORE INTO household_members (household_id, uid, email, role, joined_at)
         VALUES (?, ?, ?, 'member', ?)
       `).run(household.id, existingUser.uid, existingUser.email, now);
+      addedImmediately = true;
     }
   }
 
   res.status(201).json({
     token,
     invitedEmail,
+    addedImmediately,
     inviteUrl: `${PUBLIC_BASE_URL}/invite/${token}`,
     expiresAt
   });
