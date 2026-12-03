@@ -19,7 +19,9 @@ services:
       - SMTP_PASS=${SMTP_PASS:-}
       - GMAIL_USER=${GMAIL_USER:-}
       - GMAIL_APP_PASSWORD=${GMAIL_APP_PASSWORD:-}
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_KEY=${RESEND_KEY:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-${RESEND_KEY:-}}
+      - RESEND_FROM=${RESEND_FROM:-}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

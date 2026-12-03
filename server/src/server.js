@@ -839,7 +839,31 @@ async function forwardContactEmail({ email, message, id }) {
   const subject = `[tv.playz.id Support] Message from ${email}`;
   const textBody = `New support message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nID: ${id}\n\nMessage:\n${message}\n`;
 
-  // Option 1: SMTP / Gmail App Password
+  // Option 1: Resend HTTP API (Doppler RESEND_KEY or RESEND_API_KEY)
+  const resendKey = process.env.RESEND_KEY || process.env.RESEND_API_KEY;
+  if (resendKey) {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM || 'Screen Time Control <onboarding@resend.dev>',
+        to: [CONTACT_FORWARD_EMAIL],
+        reply_to: email,
+        subject,
+        text: textBody
+      })
+    });
+    if (!r.ok) {
+      const errText = await r.text().catch(() => '');
+      throw new Error(`Resend failed (${r.status}): ${errText}`);
+    }
+    return true;
+  }
+
+  // Option 2: SMTP / Gmail App Password fallback
   const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
   const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
   if (smtpUser && smtpPass) {
@@ -856,28 +880,6 @@ async function forwardContactEmail({ email, message, id }) {
       subject,
       text: textBody
     });
-    return true;
-  }
-
-  // Option 2: Resend HTTP API
-  if (process.env.RESEND_API_KEY) {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: process.env.RESEND_FROM || 'Screen Time Control <onboarding@resend.dev>',
-        to: [CONTACT_FORWARD_EMAIL],
-        reply_to: email,
-        subject,
-        text: textBody
-      })
-    });
-    if (!r.ok) {
-      throw new Error(`Resend failed (${r.status})`);
-    }
     return true;
   }
 
