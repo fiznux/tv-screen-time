@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261203n" />
+  <link rel="stylesheet" href="/styles.css?v=20261203p" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -555,58 +555,66 @@
     </div>
   </div>
 
-  <!-- Modal: Family & Invites -->
+  <!-- Modal: Family Sharing & Settings -->
   <div id="modal-family" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h3>Family Sharing</h3>
-          <span class="muted" style="font-size:12px;">Let your partner control all paired devices too</span>
+          <h3>Family &amp; Settings</h3>
+          <span class="muted" style="font-size:12px;">Manage household members &amp; offline PIN</span>
         </div>
         <button type="button" class="btn-close" data-close="modal-family">✕</button>
       </div>
 
-      <div class="field" style="margin-bottom:6px;">
-        <span>Current Members</span>
+      <div class="setup-tabs" role="tablist">
+        <button type="button" class="setup-tab active" data-family-tab="members">Members &amp; Invite</button>
+        <button type="button" class="setup-tab" data-family-tab="settings">Safety &amp; PIN</button>
       </div>
-      <div id="family-members-list" class="members-list"></div>
 
-      <hr class="divider" />
+      <div id="family-panel-members">
+        <div class="field" style="margin-bottom:6px;">
+          <span>Current Members</span>
+        </div>
+        <div id="family-members-list" class="members-list"></div>
 
-      <form id="form-invite" class="stack-form" style="margin-top:0;">
-        <label class="field">
-          <span>Invite Partner via Link</span>
-          <input id="input-invite-email" type="email" placeholder="partner@gmail.com (optional)" />
-        </label>
-        <p class="muted" style="margin:-6px 0 0; font-size:12px;">
-          Enter their Google email to restrict the link to them, or leave blank to create a link anyone in your family can use.
-        </p>
-        <button type="submit" class="btn btn-primary btn-block">Generate Invite Link</button>
-      </form>
+        <hr class="divider" />
 
-      <div id="invite-result-box" class="hidden" style="margin-top:12px;">
-        <p class="muted" style="margin:0 0 6px; font-size:12px;">Send this link to your partner (valid 7 days):</p>
-        <div class="invite-result" style="margin-top:0;">
-          <input id="invite-url-output" type="text" readonly />
-          <button id="btn-copy-invite" type="button" class="btn btn-sm btn-primary">Copy</button>
-          <button id="btn-share-invite" type="button" class="btn btn-sm btn-wa-green">Share</button>
+        <form id="form-invite" class="stack-form" style="margin-top:0;">
+          <label class="field">
+            <span>Invite Partner via Link</span>
+            <input id="input-invite-email" type="email" placeholder="partner@gmail.com (optional)" />
+          </label>
+          <p class="muted" style="margin:-6px 0 0; font-size:12px;">
+            Enter their Google email to restrict the link to them, or leave blank to create a link anyone in your family can use.
+          </p>
+          <button type="submit" class="btn btn-primary btn-block">Generate Invite Link</button>
+        </form>
+
+        <div id="invite-result-box" class="hidden" style="margin-top:12px;">
+          <p class="muted" style="margin:0 0 6px; font-size:12px;">Send this link to your partner (valid 7 days):</p>
+          <div class="inline-action-row">
+            <input id="invite-url-output" type="text" readonly />
+            <button id="btn-copy-invite" type="button" class="btn btn-primary">Copy</button>
+            <button id="btn-share-invite" type="button" class="btn btn-wa-green">Share</button>
+          </div>
         </div>
       </div>
 
-      <hr class="divider" />
-      <form id="form-parent-pin" class="stack-form" style="margin-top:0;">
-        <label class="field">
-          <span>Offline Emergency Unlock PIN (4 digits)</span>
-          <div class="invite-result" style="margin-top:0;">
-            <input id="input-parent-pin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1234" required />
-            <button type="submit" class="btn btn-sm btn-primary">Save PIN</button>
-          </div>
-        </label>
-        <p class="muted" style="margin:-6px 0 0; font-size:12px;">Use this PIN directly on the TV or phone lock screen if home Wi-Fi is down.</p>
-      </form>
+      <div id="family-panel-settings" class="hidden">
+        <form id="form-parent-pin" class="stack-form" style="margin-top:0;">
+          <label class="field">
+            <span>Offline Emergency Unlock PIN (4 digits)</span>
+            <div class="inline-action-row">
+              <input id="input-parent-pin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="1234" required class="pin-input" />
+              <button type="submit" class="btn btn-primary">Save PIN</button>
+            </div>
+          </label>
+          <p class="muted" style="margin:-6px 0 0; font-size:12px;">Use this PIN directly on the TV or phone lock screen if home Wi-Fi is down.</p>
+        </form>
 
-      <hr class="divider" />
-      <button id="btn-new-household" type="button" class="btn btn-ghost btn-sm btn-block">+ Create Another Household</button>
+        <hr class="divider" />
+        <button id="btn-new-household" type="button" class="btn btn-ghost btn-block">+ Create Another Household</button>
+      </div>
     </div>
   </div>
 
@@ -776,6 +784,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261203o"></script>
+  <script type="module" src="/app.js?v=20261203p"></script>
 </body>
 </html>

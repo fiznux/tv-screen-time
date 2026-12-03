@@ -392,6 +392,17 @@ document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
     el('setup-panel-phone')?.classList.toggle('hidden', target !== 'phone');
   });
 });
+document.querySelectorAll('.setup-tab[data-family-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.familyTab;
+    document.querySelectorAll('.setup-tab[data-family-tab]').forEach((t) => {
+      t.classList.toggle('active', t.dataset.familyTab === target);
+    });
+    el('family-panel-members')?.classList.toggle('hidden', target !== 'members');
+    el('family-panel-settings')?.classList.toggle('hidden', target !== 'settings');
+  });
+});
+
 el('btn-members').addEventListener('click', () => el('modal-family').classList.remove('hidden'));
 el('btn-open-support')?.addEventListener('click', () => {
   if (currentUser?.email) {
