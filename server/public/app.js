@@ -571,10 +571,9 @@ el('form-add-tv').addEventListener('submit', async (e) => {
   try {
     const code = el('input-pair-code').value;
     const name = el('input-tv-name').value.trim();
-    const deviceType = el('input-device-type')?.value || 'tv';
     await api('/api/tvs/pair', {
       method: 'POST',
-      body: JSON.stringify({ code, name, deviceType, householdSlug: activeHousehold.slug })
+      body: JSON.stringify({ code, name, householdSlug: activeHousehold.slug })
     });
     el('modal-add-tv').classList.add('hidden');
     el('input-pair-code').value = '';
