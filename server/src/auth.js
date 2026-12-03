@@ -18,7 +18,7 @@ export async function verifyFirebaseToken(idToken) {
   // Optional local dev/test bypass only when explicitly enabled
   if (process.env.ALLOW_DEV_AUTH === 'true' && idToken.startsWith('dev:')) {
     const [, uid = 'dev-user', email = 'dev@example.com', name = 'Dev User'] = idToken.split(':');
-    return { uid, email: email.toLowerCase(), name, picture: '' };
+    return { uid, email: email.toLowerCase(), name, picture: '', emailVerified: true };
   }
 
   const { payload } = await jwtVerify(idToken, FIREBASE_JWKS, {
@@ -33,8 +33,9 @@ export async function verifyFirebaseToken(idToken) {
   const email = String(payload.email || `${payload.sub}@firebase.local`).toLowerCase();
   const name = String(payload.name || email.split('@')[0] || 'Parent');
   const picture = String(payload.picture || '');
+  const emailVerified = Boolean(payload.email_verified);
 
-  return { uid: payload.sub, email, name, picture };
+  return { uid: payload.sub, email, name, picture, emailVerified };
 }
 
 export function upsertUserAndAcceptEmailInvites(user) {
@@ -48,7 +49,9 @@ export function upsertUserAndAcceptEmailInvites(user) {
       picture = excluded.picture
   `).run(user.uid, user.email, user.name, user.picture, now);
 
-  // Auto-join any active email-specific invites matching the signed-in Google email
+  // Only auto-join email invites if the provider verified ownership of the email
+  if (!user.emailVerified) return;
+
   const emailInvites = db.prepare(`
     SELECT token, household_id FROM household_invites
     WHERE LOWER(invited_email) = LOWER(?) AND expires_at > ?

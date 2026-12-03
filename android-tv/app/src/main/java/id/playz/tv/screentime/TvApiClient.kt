@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 data class PairCodeResponse(
     val code: String,
+    val pairSecret: String,
     val displayCode: String,
     val pairUrl: String
 )
@@ -43,15 +44,17 @@ class TvApiClient {
             val obj = JSONObject(body)
             return PairCodeResponse(
                 code = obj.getString("code"),
+                pairSecret = obj.getString("pairSecret"),
                 displayCode = obj.getString("displayCode"),
                 pairUrl = obj.getString("pairUrl")
             )
         }
     }
 
-    fun checkPairStatus(code: String): PairStatusResponse {
+    fun checkPairStatus(code: String, secret: String): PairStatusResponse {
         val req = Request.Builder()
             .url("${BuildConfig.SERVER_BASE_URL}/api/tv/pair/status?code=$code")
+            .addHeader("x-pair-secret", secret)
             .get()
             .build()
         http.newCall(req).execute().use { res ->

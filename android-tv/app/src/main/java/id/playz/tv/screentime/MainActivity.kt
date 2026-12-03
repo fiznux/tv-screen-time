@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var activeCode: String? = null
+    private var activePairSecret: String? = null
     private var pollingPair = false
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -204,6 +205,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val res = api.requestPairCode(deviceType)
                 activeCode = res.code
+                activePairSecret = res.pairSecret
                 val qr = generateQrBitmap(res.pairUrl, 400)
                 handler.post {
                     findViewById<TextView>(R.id.txtPairCode).text = res.displayCode
@@ -221,11 +223,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun pollPairStatusLoop() {
         val code = activeCode ?: return
+        val secret = activePairSecret ?: return
         if (!pollingPair || store.deviceToken != null) return
 
         executor.execute {
             try {
-                val status = api.checkPairStatus(code)
+                val status = api.checkPairStatus(code, secret)
                 if (status.paired && status.deviceToken != null) {
                     store.deviceToken = status.deviceToken
                     store.tvId = status.tvId

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import nodemailer from 'nodemailer';
@@ -22,8 +23,40 @@ const PORT = Number(process.env.PORT || 8080);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || 'https://tv.playz.id').replace(/\/+$/, '');
 
 const app = express();
-app.use(cors());
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || origin === PUBLIC_BASE_URL || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+      return cb(null, true);
+    }
+    return cb(null, false);
+  }
+}));
 app.use(express.json({ limit: '4mb' }));
+
+// Simple sliding-window rate limiter
+const rateBuckets = new Map();
+function checkRateLimit(bucketKey, maxHits, windowMs) {
+  const now = Date.now();
+  const entry = rateBuckets.get(bucketKey);
+  if (!entry || now >= entry.resetAt) {
+    rateBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxHits) return false;
+  entry.count += 1;
+  return true;
+}
+function getClientIp(req) {
+  return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() || 'unknown';
+}
 
 // Live WebSocket connection registries
 // tvConnections: Map<tvId, Set<WebSocket>>
@@ -311,6 +344,9 @@ app.post('/api/invites/:token/accept', requireAuth, (req, res) => {
 
 // ── Pair a TV using its 6-digit code ──
 app.post('/api/tvs/pair', requireAuth, (req, res) => {
+  if (!checkRateLimit(`pair_submit:${req.user.uid}:${getClientIp(req)}`, 10, 60_000)) {
+    return res.status(429).json({ error: 'Too many pairing attempts. Please wait a minute.' });
+  }
   const rawCode = String(req.body?.code || '').replace(/\D/g, '');
   const tvName = String(req.body?.name || '').trim().slice(0, 50) || 'Living Room TV';
   const householdSlug = String(req.body?.householdSlug || '').trim();
@@ -507,17 +543,22 @@ function getTvByDeviceToken(req) {
 }
 
 app.post('/api/tv/pair/request', (req, res) => {
+  if (!checkRateLimit(`pair_req:${getClientIp(req)}`, 15, 60_000)) {
+    return res.status(429).json({ error: 'Too many code requests. Please wait a minute.' });
+  }
   const code = generateSixDigitCode();
+  const pairSecret = crypto.randomBytes(24).toString('hex');
   const now = Date.now();
   const expiresAt = now + 10 * 60 * 1000; // 10 minutes
   const deviceType = req.body?.deviceType === 'phone' ? 'phone' : 'tv';
   db.prepare(`
-    INSERT OR REPLACE INTO pairing_codes (code, device_type, device_token, tv_id, household_id, tv_name, paired_at, expires_at)
-    VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?)
-  `).run(code, deviceType, expiresAt);
+    INSERT OR REPLACE INTO pairing_codes (code, pair_secret, device_type, device_token, tv_id, household_id, tv_name, paired_at, expires_at)
+    VALUES (?, ?, ?, NULL, NULL, NULL, NULL, NULL, ?)
+  `).run(code, pairSecret, deviceType, expiresAt);
 
   res.json({
     code,
+    pairSecret,
     deviceType,
     displayCode: `${code.slice(0, 3)}-${code.slice(3)}`,
     pairUrl: `${PUBLIC_BASE_URL}/?pair=${code}`,
@@ -526,8 +567,12 @@ app.post('/api/tv/pair/request', (req, res) => {
 });
 
 app.get('/api/tv/pair/status', (req, res) => {
+  if (!checkRateLimit(`pair_status:${getClientIp(req)}`, 60, 60_000)) {
+    return res.status(429).json({ error: 'Too many status checks' });
+  }
   const code = String(req.query.code || '').replace(/\D/g, '');
-  if (!code) return res.status(400).json({ error: 'Missing code' });
+  const secret = String(req.headers['x-pair-secret'] || req.query.secret || '').trim();
+  if (!code || !secret) return res.status(400).json({ error: 'Missing code or secret' });
 
   const row = db.prepare(`
     SELECT p.*, h.name AS household_name
@@ -539,10 +584,16 @@ app.get('/api/tv/pair/status', (req, res) => {
   if (!row || row.expires_at < Date.now()) {
     return res.status(404).json({ expired: true, paired: false });
   }
+  if (!row.pair_secret || row.pair_secret !== secret) {
+    return res.status(403).json({ error: 'Invalid pairing secret' });
+  }
 
   if (!row.paired_at || !row.device_token) {
     return res.json({ paired: false, expired: false });
   }
+
+  // One-time retrieval: clear device_token from pairing_codes after handing it off
+  db.prepare('UPDATE pairing_codes SET device_token = NULL WHERE code = ?').run(code);
 
   res.json({
     paired: true,
@@ -582,7 +633,10 @@ app.post('/api/tv/screenshot', (req, res) => {
 
   pendingScreenshots.delete(row.id);
 
-  if (imageDataUrl && imageDataUrl.startsWith('data:image/')) {
+  const isValidRasterImage = Boolean(
+    imageDataUrl && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl)
+  );
+  if (isValidRasterImage) {
     db.prepare(`
       UPDATE tvs
       SET last_screenshot_data = ?, last_screenshot_at = ?, is_online = 1, last_seen_at = ?

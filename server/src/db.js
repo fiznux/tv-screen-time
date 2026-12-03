@@ -93,6 +93,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS pairing_codes (
     code TEXT PRIMARY KEY,
+    pair_secret TEXT,
     device_type TEXT NOT NULL DEFAULT 'tv',
     device_token TEXT,
     tv_id TEXT,
@@ -142,6 +143,7 @@ try { db.exec("ALTER TABLE tvs ADD COLUMN daily_limit_minutes INTEGER"); } catch
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
+try { db.exec("ALTER TABLE pairing_codes ADD COLUMN pair_secret TEXT"); } catch {}
 
 export function generateId(prefix = '') {
   return prefix + crypto.randomBytes(8).toString('hex');

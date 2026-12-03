@@ -88,8 +88,11 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(pairRes.status, 201);
   const tvId = pairRes.data.tv.id;
 
-  // 6. TV polls pairing status and gets persistent deviceToken
-  const statusRes = await api(`/api/tv/pair/status?code=${pairReq.data.code}`);
+  // 6. TV polls pairing status with wrong secret -> 403, with valid pairSecret -> 200 (one-time token)
+  const badStatusRes = await api(`/api/tv/pair/status?code=${pairReq.data.code}&secret=wrong`);
+  assert.equal(badStatusRes.status, 403);
+
+  const statusRes = await api(`/api/tv/pair/status?code=${pairReq.data.code}&secret=${pairReq.data.pairSecret}`);
   assert.equal(statusRes.status, 200);
   assert.equal(statusRes.data.paired, true);
   assert.ok(statusRes.data.deviceToken.startsWith('tv_'));
