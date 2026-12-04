@@ -1425,6 +1425,22 @@ textarea:focus {
   margin: 0;
 }
 
+.link-muted {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-muted:hover {
+  color: var(--text);
+}
+
 .pair-qr-hero {
   display: flex;
   flex-direction: column;
