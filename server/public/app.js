@@ -518,9 +518,11 @@ function renderTvs() {
 
         <div class="tv-controls-primary">
           <button class="btn btn-primary btn-sm" data-action="start-10" data-tv="${tv.id}">+10m</button>
-          <button class="btn btn-ghost btn-sm" data-action="${tv.isPaused ? 'resume' : 'pause'}" data-tv="${tv.id}">
-            ${svgIcon(tv.isPaused ? 'play' : 'pause', 14)}<span>${tv.isPaused ? 'Resume' : 'Pause'}</span>
-          </button>
+          ${!tv.isLocked && (rem > 0 || tv.isPaused) ? `
+            <button class="btn btn-ghost btn-sm" data-action="${tv.isPaused ? 'resume' : 'pause'}" data-tv="${tv.id}">
+              ${svgIcon(tv.isPaused ? 'play' : 'pause', 14)}<span>${tv.isPaused ? 'Resume' : 'Pause'}</span>
+            </button>
+          ` : ''}
           ${tv.isLocked
             ? `<button class="btn btn-success btn-sm" data-action="unlock" data-tv="${tv.id}">${svgIcon('unlock', 14)}<span>Unlock</span></button>`
             : `<button class="btn btn-danger btn-sm" data-action="lock" data-tv="${tv.id}">${svgIcon('lock', 14)}<span>Lock</span></button>`}

@@ -732,7 +732,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   } else if (action === 'dismiss_time') {
     pendingTimeRequests.delete(row.id);
   } else if (action === 'pause') {
-    if (!live.isLocked) {
+    if (!live.isLocked && live.remainingSeconds > 0) {
       db.prepare(`
         UPDATE tvs SET is_paused = 1, remaining_seconds = ?, timer_ends_at = NULL WHERE id = ?
       `).run(live.remainingSeconds, row.id);
