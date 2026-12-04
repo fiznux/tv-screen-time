@@ -172,6 +172,7 @@ class LockOverlayManager(private val context: Context) {
         warningView?.let { v ->
             v.setBackgroundResource(if (urgent) R.drawable.bg_warning_urgent else R.drawable.bg_warning_amber)
             v.findViewById<TextView>(R.id.txtWarningLabel)?.text = label
+            v.findViewById<CountdownRingView>(R.id.ringWarningCountdown)?.setProgress(remainingSeconds / 120f)
             // Gentle visual pulse during the final 10 seconds
             if (remainingSeconds <= 10) {
                 v.alpha = if (remainingSeconds % 2 == 0) 1.0f else 0.72f
