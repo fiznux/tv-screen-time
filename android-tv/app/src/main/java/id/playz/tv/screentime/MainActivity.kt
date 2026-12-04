@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingPermissionCheck: String? = null
     private var pollingPair = false
     private var forcePermissionsStep = false
+    private var lastKnownLocked: Boolean? = null
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -47,7 +48,12 @@ class MainActivity : AppCompatActivity() {
             val rem = intent.getIntExtra("remaining_seconds", 0)
             val tvName = intent.getStringExtra("tv_name") ?: "TV"
             val wsConnected = intent.getBooleanExtra("ws_connected", false)
+            val wasLocked = lastKnownLocked
+            lastKnownLocked = isLocked
             updatePairedUi(TvLockState(isLocked, isPaused, rem, 0L, tvName), wsConnected)
+            if (wasLocked == true && !isLocked && store.deviceToken != null) {
+                moveTaskToBack(true)
+            }
         }
     }
 

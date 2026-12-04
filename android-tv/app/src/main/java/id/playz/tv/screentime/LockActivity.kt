@@ -25,8 +25,13 @@ class LockActivity : AppCompatActivity() {
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            finish()
+            dismissToBackground()
         }
+    }
+
+    private fun dismissToBackground() {
+        moveTaskToBack(true)
+        finish()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,7 +82,7 @@ class LockActivity : AppCompatActivity() {
                 } else if (entered == state.parentPin) {
                     store.saveState(state.copy(isLocked = false, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L))
                     LockOverlayManager(this).hideLock()
-                    finish()
+                    dismissToBackground()
                 } else {
                     Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
                 }
@@ -127,7 +132,7 @@ class LockActivity : AppCompatActivity() {
         super.onResume()
         enableImmersiveLockMode()
         if (!store.loadState().isLocked) {
-            finish()
+            dismissToBackground()
         }
     }
 
