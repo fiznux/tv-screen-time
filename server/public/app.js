@@ -1989,6 +1989,11 @@ function formatResetHour(hour) {
   return `${String(h12).padStart(2, '0')}:00 ${suffix}`;
 }
 
+function closeResetHourWheel() {
+  el('schedule-reset-wheel-wrap')?.classList.add('hidden');
+  el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
+}
+
 function buildResetHourWheel() {
   const wheel = el('schedule-reset-wheel');
   if (!wheel || scheduleWheelBuilt) return;
@@ -2003,6 +2008,7 @@ function buildResetHourWheel() {
     const item = e.target.closest('[data-reset-hour]');
     if (!item) return;
     setResetHour(Number(item.dataset.resetHour), 'smooth');
+    setTimeout(closeResetHourWheel, 180);
   });
 
   wheel.addEventListener('scroll', () => {
