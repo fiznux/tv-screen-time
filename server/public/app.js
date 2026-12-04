@@ -1529,6 +1529,36 @@ async function handleTvAction(action, tvId) {
       toast('Sleep / blackout sent to TV');
       return;
     }
+    if (action === 'logs') {
+      const tv = tvs.find((t) => t.id === tvId);
+      if (el('device-logs-title')) el('device-logs-title').textContent = tv?.name || 'Activity Log';
+      const list = el('device-logs-list');
+      if (list) list.innerHTML = '<div class="device-log-row"><span class="device-log-text muted">Loading…</span></div>';
+      el('modal-device-logs')?.classList.remove('hidden');
+      const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/logs`);
+      const logs = res.logs || [];
+      if (list) {
+        if (logs.length === 0) {
+          list.innerHTML = '<div class="device-log-row"><span class="device-log-text muted">No activity yet.</span></div>';
+        } else {
+          const todayStr = new Date().toDateString();
+          list.innerHTML = logs.map((item) => {
+            const d = new Date(item.createdAt);
+            const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const prefix = d.toDateString() === todayStr
+              ? timeStr
+              : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${timeStr}`;
+            return `
+              <div class="device-log-row">
+                <span class="device-log-text"><strong>${escapeHtml(item.actorName)}</strong> ${escapeHtml(item.detail || item.action)}</span>
+                <span class="device-log-time">${escapeHtml(prefix)}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+      return;
+    }
     if (action === 'more') {
       activeSheetTvId = tvId;
       const tv = tvs.find((t) => t.id === tvId);

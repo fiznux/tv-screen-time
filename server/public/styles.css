@@ -1515,6 +1515,42 @@ textarea:focus {
   color: var(--wa-teal);
 }
 
+.device-logs-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--surface-2);
+  border-radius: 16px;
+}
+
+.device-log-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  font-size: 13px;
+}
+
+.device-log-row:last-child {
+  border-bottom: none;
+}
+
+.device-log-text {
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.device-log-time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .btn-icon-more {
   width: 36px;
   height: 36px;

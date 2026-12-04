@@ -698,6 +698,29 @@ app.post('/api/tvs/pair', requireAuth, (req, res) => {
   res.status(201).json({ tv });
 });
 
+function getActorDisplayName(user) {
+  const name = String(user?.name || '').trim();
+  if (name) return name;
+  const email = String(user?.email || '').trim();
+  if (email) return email.split('@')[0];
+  return 'Parent';
+}
+
+function logDeviceAction({ tvId, householdId, actorName, action, detail, now = Date.now() }) {
+  try {
+    db.prepare(`
+      INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(tvId, householdId, String(actorName || 'Parent').slice(0, 60), String(action || ''), detail ? String(detail).slice(0, 120) : null, now);
+    db.prepare(`
+      DELETE FROM device_logs
+      WHERE tv_id = ? AND id NOT IN (
+        SELECT id FROM device_logs WHERE tv_id = ? ORDER BY created_at DESC, id DESC LIMIT 60
+      )
+    `).run(tvId, tvId);
+  } catch {}
+}
+
 // ── Instant TV controls ──
 app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   const row = getTvForUser(req.params.id, req.user.uid);
@@ -708,6 +731,8 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   const action = String(req.body?.action || '').trim();
   const now = Date.now();
   const live = computeLiveTvState(row, now);
+  const actorName = getActorDisplayName(req.user);
+  let logDetail = null;
 
   if (action === 'start') {
     pendingTimeRequests.delete(row.id);
@@ -718,6 +743,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       SET is_locked = 0, is_paused = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(secs, now + secs * 1000, row.id);
+    logDetail = `gave +${minutes}m`;
   } else if (action === 'add' || action === 'approve_time') {
     pendingTimeRequests.delete(row.id);
     const minutes = Math.max(1, Math.min(240, Number(req.body?.minutes || (action === 'approve_time' ? 15 : 5))));
@@ -729,31 +755,38 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(nextRemaining, nextEndsAt, row.id);
+    logDetail = `gave +${minutes}m`;
   } else if (action === 'dismiss_time') {
     pendingTimeRequests.delete(row.id);
+    logDetail = 'declined time request';
   } else if (action === 'pause') {
     if (!live.isLocked && live.remainingSeconds > 0) {
       db.prepare(`
         UPDATE tvs SET is_paused = 1, remaining_seconds = ?, timer_ends_at = NULL WHERE id = ?
       `).run(live.remainingSeconds, row.id);
+      logDetail = 'paused timer';
     }
   } else if (action === 'resume') {
     if (!live.isLocked && live.remainingSeconds > 0) {
       db.prepare(`
         UPDATE tvs SET is_paused = 0, timer_ends_at = ? WHERE id = ?
       `).run(now + live.remainingSeconds * 1000, row.id);
+      logDetail = 'resumed timer';
     }
   } else if (action === 'lock') {
     db.prepare(`
       UPDATE tvs SET is_locked = 1, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
+    logDetail = 'locked device';
   } else if (action === 'unlock') {
     pendingTimeRequests.delete(row.id);
     db.prepare(`
       UPDATE tvs SET is_locked = 0, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
+    logDetail = 'unlocked device';
   } else if (action === 'mute' || action === 'unmute') {
     db.prepare('UPDATE tvs SET is_muted = ? WHERE id = ?').run(action === 'mute' ? 1 : 0, row.id);
+    logDetail = action === 'mute' ? 'muted audio' : 'unmuted audio';
   } else if (action === 'sleep') {
     pendingTimeRequests.delete(row.id);
     db.prepare(`
@@ -767,16 +800,19 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
         sendJson(ws, { type: 'sleep_tv' });
       }
     }
+    logDetail = 'put TV to sleep';
   } else if (action === 'rename') {
     const newName = String(req.body?.name || '').trim().slice(0, 50);
     if (!newName) return res.status(400).json({ error: 'Name required' });
     db.prepare('UPDATE tvs SET name = ? WHERE id = ?').run(newName, row.id);
+    logDetail = `renamed to ${newName}`;
   } else if (action === 'schedule') {
     const rawLimit = req.body?.dailyLimitMinutes;
     if (rawLimit === null || rawLimit === '' || Number(rawLimit) <= 0) {
       db.prepare(`
         UPDATE tvs SET daily_limit_minutes = NULL, last_daily_reset_key = NULL WHERE id = ?
       `).run(row.id);
+      logDetail = 'cleared daily limit';
     } else {
       const limitMins = Math.max(1, Math.min(720, Math.round(Number(rawLimit))));
       const resetHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.resetHour ?? 6))));
@@ -795,14 +831,34 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
             timer_ends_at = ?
         WHERE id = ?
       `).run(limitMins, resetHour, tzOffset, key, secs, now + secs * 1000, row.id);
+      logDetail = `set ${limitMins}m daily limit`;
     }
   } else {
     return res.status(400).json({ error: `Unknown action: ${action}` });
   }
 
+  if (logDetail) {
+    logDeviceAction({ tvId: row.id, householdId: row.household_id, actorName, action, detail: logDetail, now });
+  }
+
   broadcastTvState(row.id);
   const updated = computeLiveTvState(db.prepare('SELECT * FROM tvs WHERE id = ?').get(row.id));
   res.json({ tv: updated });
+});
+
+app.get('/api/tvs/:id/logs', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) {
+    return res.status(404).json({ error: 'Device not found' });
+  }
+  const logs = db.prepare(`
+    SELECT id, actor_name AS actorName, action, detail, created_at AS createdAt
+    FROM device_logs
+    WHERE tv_id = ?
+    ORDER BY created_at DESC, id DESC
+    LIMIT 40
+  `).all(row.id);
+  res.json({ logs });
 });
 
 app.delete('/api/tvs/:id', requireAuth, (req, res) => {
@@ -952,6 +1008,7 @@ app.post('/api/tv/request-time', async (req, res) => {
     expiresAt: now + 5 * 60_000,
     approveToken
   });
+  logDeviceAction({ tvId: tv.id, householdId: tv.household_id, actorName: tv.name, action: 'request_time', detail: `asked for +${minutes}m`, now });
   broadcastTvState(tv.id);
 
   // Send Apple-style email fallback to household parents (max once per 15 min per device)
@@ -1015,6 +1072,7 @@ app.get('/api/tv/time-request/approve', (req, res) => {
     SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
     WHERE id = ?
   `).run(nextRemaining, nextEndsAt, row.id);
+  logDeviceAction({ tvId: row.id, householdId: row.household_id, actorName: 'Parent (email)', action: 'approve_time', detail: `gave +${matchedReq.requestedMinutes}m`, now });
   broadcastTvState(row.id);
 
   return res.send(renderEmailActionPage(

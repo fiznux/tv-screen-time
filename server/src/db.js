@@ -147,6 +147,18 @@ db.exec(`
     ip TEXT,
     created_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS device_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tv_id TEXT NOT NULL,
+    household_id TEXT NOT NULL,
+    actor_name TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (tv_id) REFERENCES tvs(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_device_logs_tv ON device_logs(tv_id, created_at DESC);
 `);
 
 // Safe additive migrations for existing SQLite databases
