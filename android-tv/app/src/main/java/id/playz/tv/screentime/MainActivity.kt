@@ -99,7 +99,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissionButtons()
-        verifyPendingPermissionCheck()
+        if (pendingPermissionCheck != "screenshot") {
+            verifyPendingPermissionCheck()
+        }
     }
 
     private fun isTvAccessibilityStub(): Boolean {
@@ -192,20 +194,25 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_MEDIA_PROJECTION && resultCode == RESULT_OK && data != null) {
-            val serviceIntent = Intent(this, ScreenTimeService::class.java).apply {
-                putExtra(ScreenTimeService.EXTRA_PROJECTION_CODE, resultCode)
-                putExtra(ScreenTimeService.EXTRA_PROJECTION_DATA, data)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
+        if (requestCode == REQ_MEDIA_PROJECTION) {
+            if (resultCode == RESULT_OK && data != null) {
+                val serviceIntent = Intent(this, ScreenTimeService::class.java).apply {
+                    putExtra(ScreenTimeService.EXTRA_PROJECTION_CODE, resultCode)
+                    putExtra(ScreenTimeService.EXTRA_PROJECTION_DATA, data)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+                handler.postDelayed({
+                    refreshPermissionButtons()
+                    verifyPendingPermissionCheck()
+                }, 350L)
             } else {
-                startService(serviceIntent)
-            }
-            handler.postDelayed({
                 refreshPermissionButtons()
                 verifyPendingPermissionCheck()
-            }, 300L)
+            }
         }
     }
 
