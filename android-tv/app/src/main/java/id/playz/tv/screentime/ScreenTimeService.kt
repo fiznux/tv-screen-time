@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -72,7 +73,15 @@ class ScreenTimeService : Service() {
         store = StateStore(this)
         overlay = LockOverlayManager(this)
         createNotificationChannel()
-        startForeground(101, buildNotification("Screen Time Control active"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                101,
+                buildNotification("Screen Time Control active"),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(101, buildNotification("Screen Time Control active"))
+        }
         isRunning = true
 
         // Immediately restore persisted lock state after reboot/restart
@@ -83,6 +92,31 @@ class ScreenTimeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent != null && intent.hasExtra(EXTRA_PROJECTION_CODE)) {
+            val resultCode = intent.getIntExtra(EXTRA_PROJECTION_CODE, Int.MIN_VALUE)
+            @Suppress("DEPRECATION")
+            val projData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(EXTRA_PROJECTION_DATA, Intent::class.java)
+            } else {
+                intent.getParcelableExtra(EXTRA_PROJECTION_DATA)
+            }
+            if (projData != null) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(
+                            101,
+                            buildNotification("Screen Time Control active"),
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                        )
+                    } else {
+                        startForeground(101, buildNotification("Screen Time Control active"))
+                    }
+                    ScreenCaptureManager.setMediaProjection(this, resultCode, projData)
+                    broadcastUiUpdate(store.loadState())
+                } catch (_: Exception) {
+                }
+            }
+        }
         if (webSocket == null && store.deviceToken != null) {
             connectSocket()
         }
@@ -233,5 +267,7 @@ class ScreenTimeService : Service() {
 
     companion object {
         const val ACTION_STATE_UPDATE = "id.playz.tv.screentime.STATE_UPDATE"
+        const val EXTRA_PROJECTION_CODE = "projection_result_code"
+        const val EXTRA_PROJECTION_DATA = "projection_result_data"
     }
 }

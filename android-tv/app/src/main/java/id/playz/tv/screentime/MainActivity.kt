@@ -185,9 +185,19 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_MEDIA_PROJECTION && resultCode == RESULT_OK && data != null) {
-            startScreenTimeService()
-            ScreenCaptureManager.setMediaProjection(this, resultCode, data)
-            refreshPermissionButtons()
+            val serviceIntent = Intent(this, ScreenTimeService::class.java).apply {
+                putExtra(ScreenTimeService.EXTRA_PROJECTION_CODE, resultCode)
+                putExtra(ScreenTimeService.EXTRA_PROJECTION_DATA, data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+            handler.postDelayed({
+                refreshPermissionButtons()
+                verifyPendingPermissionCheck()
+            }, 300L)
         }
     }
 
