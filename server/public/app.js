@@ -353,6 +353,9 @@ async function openHousehold(slug) {
 
   el('dash-hh-name').textContent = activeHousehold.name;
   el('topbar-subtitle').textContent = `tv.playz.id/${activeHousehold.slug}`;
+  if (el('input-household-name')) {
+    el('input-household-name').value = activeHousehold.name || '';
+  }
   if (el('input-parent-pin')) {
     el('input-parent-pin').value = activeHousehold.parent_pin || '';
   }
@@ -1758,6 +1761,32 @@ el('form-rename')?.addEventListener('submit', async (e) => {
     renderTvs();
   } catch (err) {
     setFeedback('rename-feedback', err.message || 'Failed to rename device', 'error');
+  }
+});
+
+el('form-rename-household')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeHousehold) return;
+  setFeedback('rename-hh-feedback', '');
+  try {
+    const name = el('input-household-name').value.trim();
+    if (!name) {
+      setFeedback('rename-hh-feedback', 'Enter a household name.', 'error');
+      return;
+    }
+    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name })
+    });
+    activeHousehold.name = res.name;
+    const h = households.find((item) => item.slug === activeHousehold.slug);
+    if (h) h.name = res.name;
+    el('dash-hh-name').textContent = res.name;
+    renderHouseholdsModal(activeHousehold.slug);
+    setFeedback('rename-hh-feedback', `✓ Renamed to "${res.name}"`, 'success');
+    toast('Household renamed!');
+  } catch (err) {
+    setFeedback('rename-hh-feedback', err.message || 'Failed to rename household', 'error');
   }
 });
 

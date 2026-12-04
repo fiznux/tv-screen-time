@@ -557,6 +557,19 @@
       </div>
 
       <div id="family-panel-settings" class="hidden">
+        <form id="form-rename-household" class="stack-form" style="margin-top:0;">
+          <label class="field">
+            <span>Household Name</span>
+            <div class="inline-action-row">
+              <input id="input-household-name" type="text" placeholder="e.g. Smith Family" maxlength="60" required />
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+          </label>
+          <div id="rename-hh-feedback" class="inline-feedback hidden" role="alert"></div>
+        </form>
+
+        <hr class="divider" />
+
         <form id="form-parent-pin" class="stack-form" style="margin-top:0;">
           <label class="field">
             <span>Offline Emergency Unlock PIN (4 digits)</span>
@@ -774,6 +787,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204s"></script>
+  <script type="module" src="/app.js?v=20261204t"></script>
 </body>
 </html>

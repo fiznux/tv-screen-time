@@ -386,6 +386,23 @@ app.get('/api/households/:slug', requireAuth, (req, res) => {
   res.json({ household, members, tvs, invites });
 });
 
+app.patch('/api/households/:slug', requireAuth, (req, res) => {
+  const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
+  if (!household) {
+    return res.status(404).json({ error: 'Household not found or access denied' });
+  }
+  if (household.role !== 'owner') {
+    return res.status(403).json({ error: 'Only the household owner can rename this household' });
+  }
+  const name = String(req.body?.name || '').trim().slice(0, 60);
+  if (!name) {
+    return res.status(400).json({ error: 'Household name is required' });
+  }
+  db.prepare('UPDATE households SET name = ? WHERE id = ?').run(name, household.id);
+  broadcastHouseholdRefresh(household.id);
+  res.json({ ok: true, name, slug: household.slug });
+});
+
 // ── Create household invite (by email and/or shareable link) ──
 app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
   const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
