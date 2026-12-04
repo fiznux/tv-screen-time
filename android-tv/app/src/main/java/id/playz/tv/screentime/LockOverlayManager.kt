@@ -41,7 +41,7 @@ class LockOverlayManager(private val context: Context) {
                 )
                 val view = LayoutInflater.from(context).inflate(R.layout.overlay_lock, null)
                 view.findViewById<TextView>(R.id.txtOverlaySub)?.text =
-                    "$tvName is locked. Unlock from your phone at tv.playz.id."
+                    "$tvName is paused. Ask a parent if you need more time."
                 @Suppress("DEPRECATION")
                 view.systemUiVisibility = (
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or

@@ -43,7 +43,7 @@
         android:layout_marginTop="12dp"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="Screen time has ended. Ask a parent to unlock from tv.playz.id."
+        android:text="Ask a parent if you need more time."
         android:textColor="#CBD5E1"
         android:textSize="18sp" />
 </LinearLayout>

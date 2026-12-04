@@ -40,7 +40,7 @@ class LockActivity : AppCompatActivity() {
 
         store = StateStore(this)
         val tvName = intent.getStringExtra("tv_name") ?: store.loadState().tvName
-        findViewById<TextView>(R.id.txtLockTvName).text = "$tvName • tv.playz.id"
+        findViewById<TextView>(R.id.txtLockTvName).text = tvName
 
         findViewById<Button>(R.id.btnParentPinUnlock)?.setOnClickListener {
             showPinUnlockDialog()
@@ -73,7 +73,7 @@ class LockActivity : AppCompatActivity() {
                 val entered = input.text?.toString()?.trim() ?: ""
                 val state = store.loadState()
                 if (state.parentPin.length != 4) {
-                    Toast.makeText(this, "Offline PIN not synced yet — unlock from tv.playz.id", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Offline PIN not set yet — ask a parent to unlock from their phone", Toast.LENGTH_SHORT).show()
                 } else if (entered == state.parentPin) {
                     store.saveState(state.copy(isLocked = false, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L))
                     LockOverlayManager(this).hideLock()

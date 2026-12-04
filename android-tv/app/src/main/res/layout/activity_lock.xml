@@ -43,7 +43,7 @@
         android:layout_marginTop="12dp"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="Screen time has ended.\nAsk a parent for more time or unlock at tv.playz.id."
+        android:text="Ask a parent if you need more time."
         android:textColor="#CBD5E1"
         android:textSize="18sp" />
 
@@ -52,7 +52,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:text="tv.playz.id"
+        android:text="Living Room TV"
         android:textColor="#38BDF8"
         android:textSize="15sp"
         android:textStyle="bold" />
@@ -66,7 +66,7 @@
         android:focusable="true"
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
-        android:text="Parent PIN Unlock (Offline)"
+        android:text="Parent PIN"
         android:textAllCaps="false"
         android:textColor="#E2E8F0"
         android:textSize="13sp"
