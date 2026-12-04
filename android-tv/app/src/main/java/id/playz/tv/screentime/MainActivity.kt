@@ -102,6 +102,10 @@ class MainActivity : AppCompatActivity() {
             updateFlowStep()
         }
 
+        // Stay on Step 1 until user taps Continue/Skip if overlay wasn't granted at launch
+        if (store.deviceToken == null && !Settings.canDrawOverlays(this)) {
+            forcePermissionsStep = true
+        }
         updateFlowStep()
         if (store.deviceToken != null) {
             startScreenTimeService()
