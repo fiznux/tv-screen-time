@@ -738,18 +738,24 @@ function getActorDisplayName(user) {
   return 'Parent';
 }
 
+const LOG_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+function pruneExpiredLogs(tvId = null, now = Date.now()) {
+  const cutoff = now - LOG_RETENTION_MS;
+  if (tvId) {
+    db.prepare('DELETE FROM device_logs WHERE tv_id = ? AND created_at < ?').run(tvId, cutoff);
+  } else {
+    db.prepare('DELETE FROM device_logs WHERE created_at < ?').run(cutoff);
+  }
+}
+
 function logDeviceAction({ tvId, householdId, actorName, action, detail, now = Date.now() }) {
   try {
     db.prepare(`
       INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(tvId, householdId, String(actorName || 'Parent').slice(0, 60), String(action || ''), detail ? String(detail).slice(0, 120) : null, now);
-    db.prepare(`
-      DELETE FROM device_logs
-      WHERE tv_id = ? AND id NOT IN (
-        SELECT id FROM device_logs WHERE tv_id = ? ORDER BY created_at DESC, id DESC LIMIT 60
-      )
-    `).run(tvId, tvId);
+    pruneExpiredLogs(tvId, now);
   } catch {}
 }
 
@@ -888,13 +894,16 @@ app.get('/api/tvs/:id/logs', requireAuth, (req, res) => {
   if (!row) {
     return res.status(404).json({ error: 'Device not found' });
   }
+  const now = Date.now();
+  pruneExpiredLogs(row.id, now);
+  const cutoff = now - LOG_RETENTION_MS;
   const logs = db.prepare(`
     SELECT id, actor_name AS actorName, action, detail, created_at AS createdAt
     FROM device_logs
-    WHERE tv_id = ?
+    WHERE tv_id = ? AND created_at >= ?
     ORDER BY created_at DESC, id DESC
-    LIMIT 40
-  `).all(row.id);
+    LIMIT 200
+  `).all(row.id, cutoff);
   res.json({ logs });
 });
 
@@ -1905,6 +1914,7 @@ setInterval(() => {
   try {
     db.prepare('DELETE FROM pairing_codes WHERE expires_at < ?').run(now);
     db.prepare('DELETE FROM household_invites WHERE expires_at < ?').run(now);
+    pruneExpiredLogs(null, now);
   } catch {}
 }, 3_600_000).unref();
 

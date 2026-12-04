@@ -1610,22 +1610,41 @@ async function handleTvAction(action, tvId) {
       const logs = res.logs || [];
       if (list) {
         if (logs.length === 0) {
-          list.innerHTML = '<div class="device-log-row"><span class="device-log-text muted">No activity yet.</span></div>';
+          list.innerHTML = '<div class="device-log-row"><span class="device-log-text muted">No activity in the last 7 days.</span></div>';
         } else {
-          const todayStr = new Date().toDateString();
-          list.innerHTML = logs.map((item) => {
+          const today = new Date();
+          const yesterday = new Date(today);
+          yesterday.setDate(today.getDate() - 1);
+          const todayKey = today.toDateString();
+          const yesterdayKey = yesterday.toDateString();
+
+          const groups = new Map();
+          for (const item of logs) {
             const d = new Date(item.createdAt);
-            const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const prefix = d.toDateString() === todayStr
-              ? timeStr
-              : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${timeStr}`;
-            return `
-              <div class="device-log-row">
-                <span class="device-log-text"><strong>${escapeHtml(item.actorName)}</strong> ${escapeHtml(item.detail || item.action)}</span>
-                <span class="device-log-time">${escapeHtml(prefix)}</span>
-              </div>
-            `;
-          }).join('');
+            const dayKey = d.toDateString();
+            if (!groups.has(dayKey)) {
+              const label = dayKey === todayKey
+                ? 'Today'
+                : dayKey === yesterdayKey
+                  ? 'Yesterday'
+                  : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+              groups.set(dayKey, { label, items: [] });
+            }
+            groups.get(dayKey).items.push(item);
+          }
+
+          list.innerHTML = Array.from(groups.values()).map((group) => `
+            <div class="device-log-day-header">${escapeHtml(group.label)}</div>
+            ${group.items.map((item) => {
+              const timeStr = new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              return `
+                <div class="device-log-row">
+                  <span class="device-log-text"><strong>${escapeHtml(item.actorName)}</strong> ${escapeHtml(item.detail || item.action)}</span>
+                  <span class="device-log-time">${escapeHtml(timeStr)}</span>
+                </div>
+              `;
+            }).join('')}
+          `).join('');
         }
       }
       return;
@@ -1981,6 +2000,7 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
 let activeScheduleTvId = null;
 let scheduleWheelBuilt = false;
 let scheduleWheelScrollTimer = null;
+let ignoreWheelScrollUntil = 0;
 
 function formatResetHour(hour) {
   const h = ((Number(hour) % 24) + 24) % 24;
@@ -1990,6 +2010,7 @@ function formatResetHour(hour) {
 }
 
 function closeResetHourWheel() {
+  clearTimeout(scheduleWheelScrollTimer);
   el('schedule-reset-wheel-wrap')?.classList.add('hidden');
   el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
 }
@@ -2012,8 +2033,12 @@ function buildResetHourWheel() {
   });
 
   wheel.addEventListener('scroll', () => {
+    if (Date.now() < ignoreWheelScrollUntil) return;
+    if (el('schedule-reset-wheel-wrap')?.classList.contains('hidden')) return;
     clearTimeout(scheduleWheelScrollTimer);
     scheduleWheelScrollTimer = setTimeout(() => {
+      if (Date.now() < ignoreWheelScrollUntil) return;
+      if (el('schedule-reset-wheel-wrap')?.classList.contains('hidden')) return;
       const hour = Math.max(0, Math.min(23, Math.round(wheel.scrollTop / 44)));
       applyResetHourSelection(hour);
     }, 60);
@@ -2037,6 +2062,8 @@ function setResetHour(hour, behavior = 'auto') {
   applyResetHourSelection(h);
   const wheel = el('schedule-reset-wheel');
   if (wheel) {
+    ignoreWheelScrollUntil = Date.now() + (behavior === 'smooth' ? 400 : 100);
+    clearTimeout(scheduleWheelScrollTimer);
     wheel.scrollTo({ top: h * 44, behavior });
   }
 }

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - master
   workflow_dispatch:
 
 jobs:
@@ -39,12 +40,21 @@ jobs:
           npm ci
           npm test
 
+      - name: Run Playwright E2E Tests
+        working-directory: server
+        run: |
+          npx playwright install chromium --with-deps
+          npm run test:e2e
+
       - name: Create deployment archive
         run: |
           tar --warning=no-file-changed \
               --exclude='.git' \
               --exclude='node_modules' \
               --exclude='android-tv' \
+              --exclude='server/e2e' \
+              --exclude='server/test-results' \
+              --exclude='server/playwright-report' \
               --exclude='*.log' \
               -czf /tmp/app.tar.gz .
           mv /tmp/app.tar.gz ./app.tar.gz

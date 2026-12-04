@@ -1,0 +1,572 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import WebSocket from 'ws';
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-st-comp-'));
+process.env.DATA_DIR = tmpDir;
+process.env.ALLOW_DEV_AUTH = 'true';
+process.env.NODE_ENV = 'test';
+delete process.env.RESEND_KEY;
+delete process.env.RESEND_API_KEY;
+delete process.env.SMTP_USER;
+delete process.env.GMAIL_USER;
+
+const { server } = await import('../src/server.js');
+const { db } = await import('../src/db.js');
+
+let baseUrl = '';
+let wsBaseUrl = '';
+
+test.before(async () => {
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      wsBaseUrl = `ws://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  server.closeAllConnections?.();
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+async function api(pathname, { method = 'GET', token, deviceToken, body } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (deviceToken) headers['x-device-token'] = deviceToken;
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const text = await res.text();
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+  return { status: res.status, data, headers: res.headers };
+}
+
+async function pairDevice({ token, householdSlug, name = 'Test TV', deviceType = 'tv' }) {
+  const reqRes = await api('/api/tv/pair/request', {
+    method: 'POST',
+    body: { deviceType }
+  });
+  assert.equal(reqRes.status, 200);
+  const pairRes = await api('/api/tvs/pair', {
+    method: 'POST',
+    token,
+    body: { code: reqRes.data.code, name, householdSlug }
+  });
+  assert.equal(pairRes.status, 201);
+  const statusRes = await api(
+    `/api/tv/pair/status?code=${reqRes.data.code}&secret=${reqRes.data.pairSecret}`
+  );
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.data.paired, true);
+  return {
+    tv: pairRes.data.tv,
+    deviceToken: statusRes.data.deviceToken,
+    code: reqRes.data.code,
+    pairSecret: reqRes.data.pairSecret
+  };
+}
+
+function connectWs(url) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url, { origin: baseUrl });
+    const queue = [];
+    ws._msgQueue = queue;
+    ws.on('message', (raw) => {
+      try {
+        queue.push(JSON.parse(raw.toString()));
+      } catch {}
+    });
+    ws.once('open', () => resolve(ws));
+    ws.once('error', reject);
+  });
+}
+
+function nextWsMessage(ws, predicate = () => true, timeoutMs = 4000) {
+  if (ws._msgQueue) {
+    const idx = ws._msgQueue.findIndex(predicate);
+    if (idx >= 0) {
+      const [found] = ws._msgQueue.splice(idx, 1);
+      return Promise.resolve(found);
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ws.off('message', onMsg);
+      reject(new Error('Timed out waiting for WS message'));
+    }, timeoutMs);
+
+    function onMsg(raw) {
+      let msg;
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        return;
+      }
+      if (predicate(msg)) {
+        clearTimeout(timer);
+        ws.off('message', onMsg);
+        resolve(msg);
+      }
+    }
+    ws.on('message', onMsg);
+  });
+}
+
+test('health, static pages, and auth guards', async () => {
+  const health = await api('/health');
+  assert.equal(health.status, 200);
+  assert.equal(health.data.ok, true);
+
+  for (const page of [
+    '/',
+    '/app',
+    '/admin',
+    '/android-tv-parental-control',
+    '/kids-phone-screen-time',
+    '/privacy-policy',
+    '/terms-of-service'
+  ]) {
+    const res = await fetch(`${baseUrl}${page}`);
+    assert.equal(res.status, 200, `Expected 200 for ${page}`);
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+  }
+
+  // Unauthenticated parent endpoints -> 401
+  assert.equal((await api('/api/me')).status, 401);
+  assert.equal((await api('/api/households', { method: 'POST', body: { name: 'X' } })).status, 401);
+  assert.equal((await api('/api/ws-ticket', { method: 'POST' })).status, 401);
+
+  // Unauthenticated device endpoints -> 401
+  assert.equal((await api('/api/tv/poll')).status, 401);
+  assert.equal((await api('/api/tv/poll', { deviceToken: 'tv_invalid' })).status, 401);
+  assert.equal((await api('/api/tv/ack', { method: 'POST', body: {} })).status, 401);
+  assert.equal((await api('/api/tv/request-time', { method: 'POST', body: { minutes: 10 } })).status, 401);
+});
+
+test('household creation, validation, rename, invite revoke, join-by-pin, and leave', async () => {
+  const owner = 'dev:uid-owner1:owner1@example.com:Owner One';
+  const partner = 'dev:uid-partner1:partner1@example.com:Partner One';
+  const outsider = 'dev:uid-outsider1:outsider1@example.com:Outsider';
+
+  // Empty name falls back to "<Name>'s Home"
+  const fallbackHh = await api('/api/households', { method: 'POST', token: owner, body: { name: '   ' } });
+  assert.equal(fallbackHh.status, 201);
+  assert.equal(fallbackHh.data.name, "Owner One's Home");
+
+  // Create household
+  const hh1 = await api('/api/households', {
+    method: 'POST',
+    token: owner,
+    body: { name: 'Rendra Home', slug: 'rendra-home' }
+  });
+  assert.equal(hh1.status, 201);
+  assert.equal(hh1.data.slug, 'rendra-home');
+
+  // Rename: empty -> 400, non-member -> 404, owner -> 200
+  assert.equal(
+    (await api('/api/households/rendra-home', { method: 'PATCH', token: owner, body: { name: '' } })).status,
+    400
+  );
+  assert.equal(
+    (await api('/api/households/rendra-home', { method: 'PATCH', token: outsider, body: { name: 'Hack' } })).status,
+    404
+  );
+  const renamed = await api('/api/households/rendra-home', {
+    method: 'PATCH',
+    token: owner,
+    body: { name: 'Rumah Rendra' }
+  });
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.data.name, 'Rumah Rendra');
+
+  // Create & revoke invite
+  const inv = await api('/api/households/rendra-home/invites', {
+    method: 'POST',
+    token: owner,
+    body: { email: 'someone@example.com' }
+  });
+  assert.equal(inv.status, 201);
+  const rev = await api(`/api/households/rendra-home/invites/${inv.data.token}`, {
+    method: 'DELETE',
+    token: owner
+  });
+  assert.equal(rev.status, 200);
+  assert.equal((await api(`/api/invites/${inv.data.token}`)).status, 404);
+
+  // PIN validation: weak PINs rejected, valid PIN accepted
+  for (const weak of ['0000', '1111', '1234', '4321', '123', 'abcd']) {
+    const r = await api('/api/households/rendra-home/pin', {
+      method: 'POST',
+      token: owner,
+      body: { pin: weak }
+    });
+    assert.equal(r.status, 400, `Weak PIN ${weak} should be rejected`);
+  }
+  const setPin = await api('/api/households/rendra-home/pin', {
+    method: 'POST',
+    token: owner,
+    body: { pin: '2468' }
+  });
+  assert.equal(setPin.status, 200);
+
+  // Join by PIN: wrong slug -> 403 (prevents slug enumeration), wrong PIN -> 403, right PIN -> 200
+  assert.equal(
+    (await api('/api/households/join-by-pin', { method: 'POST', token: partner, body: { slug: 'missing', pin: '2468' } })).status,
+    403
+  );
+  assert.equal(
+    (await api('/api/households/join-by-pin', { method: 'POST', token: partner, body: { slug: 'rendra-home', pin: '9999' } })).status,
+    403
+  );
+  const joined = await api('/api/households/join-by-pin', {
+    method: 'POST',
+    token: partner,
+    body: { slug: 'rendra-home', pin: '2468' }
+  });
+  assert.equal(joined.status, 200);
+
+  // Non-owner partner cannot rename household
+  assert.equal(
+    (await api('/api/households/rendra-home', { method: 'PATCH', token: partner, body: { name: 'Partner Name' } })).status,
+    403
+  );
+
+  // Owner leaves shared household -> ownership transfers to partner!
+  const ownerLeave = await api('/api/households/rendra-home/leave', {
+    method: 'POST',
+    token: owner
+  });
+  assert.equal(ownerLeave.status, 200);
+
+  const partnerDetail = await api('/api/households/rendra-home', { token: partner });
+  assert.equal(partnerDetail.status, 200);
+  assert.equal(partnerDetail.data.household.role, 'owner');
+
+  // Now partner (as new owner) CAN rename
+  const partnerRename = await api('/api/households/rendra-home', {
+    method: 'PATCH',
+    token: partner,
+    body: { name: 'Partner Owned' }
+  });
+  assert.equal(partnerRename.status, 200);
+});
+
+test('device pairing validation, pair-check, duplicate code 409, and unpair', async () => {
+  const parent = 'dev:uid-limit:limit@example.com:Limit Parent';
+  await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Limit Family', slug: 'limit-family' }
+  });
+
+  // pair-check invalid code -> 404; invalid length -> 400
+  assert.equal((await api('/api/tvs/pair-check?code=000000', { token: parent })).status, 404);
+  assert.equal((await api('/api/tvs/pair', { method: 'POST', token: parent, body: { code: '123', householdSlug: 'limit-family' } })).status, 400);
+
+  // Pair 2 devices (TV + phone)
+  const d1 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'TV 1' });
+  const d2 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'Phone 2', deviceType: 'phone' });
+  assert.equal(d2.tv.deviceType, 'phone');
+
+  // Re-using an already-paired code -> 409
+  const dupPair = await api('/api/tvs/pair', {
+    method: 'POST',
+    token: parent,
+    body: { code: d1.code, name: 'Dup TV', householdSlug: 'limit-family' }
+  });
+  assert.equal(dupPair.status, 409);
+
+  // 6th pairing attempt in 60s from same uid triggers 429 rate limit
+  const req3 = await api('/api/tv/pair/request', { method: 'POST' });
+  const rateLimited = await api(`/api/tvs/pair-check?code=${req3.data.code}`, { token: parent });
+  assert.equal(rateLimited.status, 429);
+
+  // Unpair d1 -> d1 token stops working
+  const delRes = await api(`/api/tvs/${d1.tv.id}`, { method: 'DELETE', token: parent });
+  assert.equal(delRes.status, 200);
+  const pollAfterDel = await api('/api/tv/poll', { deviceToken: d1.deviceToken });
+  assert.equal(pollAfterDel.status, 401);
+
+  // d2 still works
+  assert.equal((await api('/api/tv/poll', { deviceToken: d2.deviceToken })).status, 200);
+});
+
+test('timer banking when TV is offline/sleeping & auto-resume on wake via WebSocket', async () => {
+  const parent = 'dev:uid-timer:timer@example.com:Timer Parent';
+  await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Timer Family', slug: 'timer-family' }
+  });
+
+  const { tv, deviceToken } = await pairDevice({
+    token: parent,
+    householdSlug: 'timer-family',
+    name: 'Kids TV'
+  });
+
+  // 1. TV is OFFLINE: setting daily schedule banks full allowance without starting countdown
+  const schedOff = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: { action: 'schedule', dailyLimitMinutes: 45, resetHour: 6, tzOffsetMinutes: 420 }
+  });
+  assert.equal(schedOff.status, 200);
+  assert.equal(schedOff.data.tv.remainingSeconds, 2700);
+  assert.equal(schedOff.data.tv.timerEndsAt, null);
+
+  // 2. TV is OFFLINE: start 10m banks 600s without counting down
+  const startOff = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: { action: 'start', minutes: 10 }
+  });
+  assert.equal(startOff.status, 200);
+  assert.equal(startOff.data.tv.remainingSeconds, 600);
+  assert.equal(startOff.data.tv.timerEndsAt, null);
+
+  // 3. TV is OFFLINE: add +5m adds 300s while keeping timer banked
+  const addOff = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: { action: 'add', minutes: 5 }
+  });
+  assert.equal(addOff.status, 200);
+  assert.equal(addOff.data.tv.remainingSeconds, 900);
+  assert.equal(addOff.data.tv.timerEndsAt, null);
+
+  // 4. TV connects via WebSocket and sends heartbeat isAwake: false -> stays frozen
+  const tvWs = await connectWs(`${wsBaseUrl}/ws/tv?token=${encodeURIComponent(deviceToken)}`);
+  try {
+    const initialState = await nextWsMessage(tvWs, (m) => m.type === 'state');
+    assert.equal(initialState.remainingSeconds, 900);
+    assert.equal(initialState.timerEndsAt, null);
+
+    tvWs.send(JSON.stringify({ type: 'heartbeat', isAwake: false, enforcementMode: 'overlay' }));
+    await new Promise((r) => setTimeout(r, 80));
+    const pollSleeping = await api('/api/tv/poll', { deviceToken });
+    assert.equal(pollSleeping.data.isAwake, false);
+    assert.equal(pollSleeping.data.timerEndsAt, null);
+    assert.equal(pollSleeping.data.remainingSeconds, 900);
+
+    // 5. Kids turn on the TV (heartbeat isAwake: true) -> auto-resumes countdown!
+    const wakeStatePromise = nextWsMessage(tvWs, (m) => m.type === 'state' && m.timerEndsAt !== null);
+    tvWs.send(JSON.stringify({ type: 'heartbeat', isAwake: true, enforcementMode: 'overlay' }));
+    const wakeState = await wakeStatePromise;
+    assert.equal(wakeState.isAwake, true);
+    assert.ok(wakeState.timerEndsAt > Date.now());
+    assert.ok(wakeState.remainingSeconds >= 895 && wakeState.remainingSeconds <= 900);
+
+    // 6. Pause / Resume / Mute / Unmute / Rename / Sleep / Unknown action
+    const pauseRes = await api(`/api/tvs/${tv.id}/control`, {
+      method: 'POST',
+      token: parent,
+      body: { action: 'pause' }
+    });
+    assert.equal(pauseRes.status, 200);
+    assert.equal(pauseRes.data.tv.isPaused, true);
+    assert.equal(pauseRes.data.tv.timerEndsAt, null);
+
+    const resumeRes = await api(`/api/tvs/${tv.id}/control`, {
+      method: 'POST',
+      token: parent,
+      body: { action: 'resume' }
+    });
+    assert.equal(resumeRes.status, 200);
+    assert.equal(resumeRes.data.tv.isPaused, false);
+    assert.ok(resumeRes.data.tv.timerEndsAt > Date.now());
+
+    assert.equal(
+      (await api(`/api/tvs/${tv.id}/control`, { method: 'POST', token: parent, body: { action: 'mute' } })).data.tv.isMuted,
+      true
+    );
+    assert.equal(
+      (await api(`/api/tvs/${tv.id}/control`, { method: 'POST', token: parent, body: { action: 'unmute' } })).data.tv.isMuted,
+      false
+    );
+    assert.equal(
+      (await api(`/api/tvs/${tv.id}/control`, { method: 'POST', token: parent, body: { action: 'rename', name: 'Playroom TV' } })).data.tv.name,
+      'Playroom TV'
+    );
+    assert.equal(
+      (await api(`/api/tvs/${tv.id}/control`, { method: 'POST', token: parent, body: { action: 'invalid_action' } })).status,
+      400
+    );
+
+    // Sleep action sends sleep_tv over WS and locks+mutes
+    const sleepMsgPromise = nextWsMessage(tvWs, (m) => m.type === 'sleep_tv');
+    const sleepRes = await api(`/api/tvs/${tv.id}/control`, {
+      method: 'POST',
+      token: parent,
+      body: { action: 'sleep' }
+    });
+    assert.equal(sleepRes.status, 200);
+    assert.equal(sleepRes.data.tv.isLocked, true);
+    assert.equal(sleepRes.data.tv.isMuted, true);
+    await sleepMsgPromise;
+
+    // Activity logs recorded
+    const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
+    assert.equal(logsRes.status, 200);
+    assert.ok(Array.isArray(logsRes.data.logs));
+    assert.ok(logsRes.data.logs.length >= 5);
+  } finally {
+    tvWs.close();
+  }
+});
+
+test('time request flow (request -> approve / dismiss) & client WS real-time sync', async () => {
+  const parent = 'dev:uid-req:req@example.com:Req Parent';
+  await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Req Family', slug: 'req-family' }
+  });
+  const { tv, deviceToken } = await pairDevice({
+    token: parent,
+    householdSlug: 'req-family',
+    name: 'Bedroom TV'
+  });
+
+  // Connect parent client WS via ws-ticket
+  const ticketRes = await api('/api/ws-ticket', { method: 'POST', token: parent });
+  assert.equal(ticketRes.status, 200);
+  const clientWs = await connectWs(`${wsBaseUrl}/ws/client?ticket=${encodeURIComponent(ticketRes.data.ticket)}&household=req-family`);
+  try {
+    // Kids request +15m
+    const wsUpdatePromise = nextWsMessage(clientWs, (m) => m.type === 'tv_update' && m.tv?.id === tv.id && m.tv?.pendingTimeRequest);
+    const reqTime = await api('/api/tv/request-time', {
+      method: 'POST',
+      deviceToken,
+      body: { minutes: 15 }
+    });
+    assert.equal(reqTime.status, 200);
+    const wsUpdate = await wsUpdatePromise;
+    assert.equal(wsUpdate.tv.pendingTimeRequest.requestedMinutes, 15);
+
+    // Parent dismisses
+    const dismissRes = await api(`/api/tvs/${tv.id}/control`, {
+      method: 'POST',
+      token: parent,
+      body: { action: 'dismiss_time' }
+    });
+    assert.equal(dismissRes.status, 200);
+    assert.equal(dismissRes.data.tv.pendingTimeRequest, null);
+
+    // Kids request again, parent approves (default +15m = 900s)
+    await api('/api/tv/request-time', { method: 'POST', deviceToken, body: { minutes: 20 } });
+    const approveRes = await api(`/api/tvs/${tv.id}/control`, {
+      method: 'POST',
+      token: parent,
+      body: { action: 'approve_time' }
+    });
+    assert.equal(approveRes.status, 200);
+    assert.equal(approveRes.data.tv.pendingTimeRequest, null);
+    assert.equal(approveRes.data.tv.remainingSeconds, 900);
+  } finally {
+    clientWs.close();
+  }
+});
+
+test('admin user disable, session revoke, plan override, and contact validation', async () => {
+  const admin = 'dev:uid-admin2:hafid.setiawan@gmail.com:Admin';
+  const user = 'dev:uid-target:target@example.com:Target User';
+
+  await api('/api/households', {
+    method: 'POST',
+    token: user,
+    body: { name: 'Target Home', slug: 'target-home' }
+  });
+
+  // Contact validation
+  assert.equal((await api('/api/contact', { method: 'POST', body: { email: '', message: '' } })).status, 400);
+
+  // Admin disables user -> user gets 401 on /api/me
+  const disableRes = await api('/api/admin/users/uid-target/toggle-disable', {
+    method: 'POST',
+    token: admin
+  });
+  assert.equal(disableRes.status, 200);
+  assert.equal(disableRes.data.isDisabled, true);
+  assert.equal((await api('/api/me', { token: user })).status, 401);
+
+  // Admin re-enables user -> 200 again
+  const enableRes = await api('/api/admin/users/uid-target/toggle-disable', {
+    method: 'POST',
+    token: admin
+  });
+  assert.equal(enableRes.status, 200);
+  assert.equal(enableRes.data.isDisabled, false);
+  assert.equal((await api('/api/me', { token: user })).status, 200);
+
+  // Admin revokes session
+  const revokeRes = await api('/api/admin/users/uid-target/revoke-session', {
+    method: 'POST',
+    token: admin
+  });
+  assert.equal(revokeRes.status, 200);
+
+  // Admin overrides household plan
+  const ov = await api('/api/admin/overview', { token: admin });
+  const targetHh = ov.data.households.find((h) => h.slug === 'target-home');
+  assert.ok(targetHh);
+  const planRes = await api(`/api/admin/households/${targetHh.id}/plan`, {
+    method: 'POST',
+    token: admin,
+    body: { plan: 'lifetime' }
+  });
+  assert.equal(planRes.status, 200);
+  assert.equal(planRes.data.plan, 'lifetime');
+});
+
+test('device activity logs keep 7 days of history and prune logs older than 7 days', async () => {
+  const parent = 'dev:uid-logs7:logs7@example.com:Logs Parent';
+  await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Logs Home', slug: 'logs-home' }
+  });
+  const { tv } = await pairDevice({
+    token: parent,
+    householdSlug: 'logs-home',
+    name: 'Logs TV'
+  });
+
+  const now = Date.now();
+  const eightDaysAgo = now - 8 * 24 * 60 * 60 * 1000;
+  const sixDaysAgo = now - 6 * 24 * 60 * 60 * 1000;
+
+  db.prepare(`
+    INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
+    VALUES (?, ?, 'Parent', 'lock', 'old 8d log', ?)
+  `).run(tv.id, tv.householdId, eightDaysAgo);
+
+  db.prepare(`
+    INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
+    VALUES (?, ?, 'Parent', 'unlock', 'kept 6d log', ?)
+  `).run(tv.id, tv.householdId, sixDaysAgo);
+
+  const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
+  assert.equal(logsRes.status, 200);
+  const details = logsRes.data.logs.map((l) => l.detail);
+  assert.ok(details.includes('kept 6d log'), '6-day-old log should be kept');
+  assert.ok(!details.includes('old 8d log'), '8-day-old log should be pruned');
+
+  const remainingOld = db.prepare('SELECT COUNT(*) AS c FROM device_logs WHERE tv_id = ? AND created_at = ?').get(tv.id, eightDaysAgo);
+  assert.equal(remainingOld.c, 0);
+});

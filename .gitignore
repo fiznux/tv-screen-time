@@ -7,6 +7,8 @@ data/
 *.log
 app.tar.gz
 proxy/upstream.inc
+test-results/
+playwright-report/
 
 # Android TV
 android-tv/.gradle/
