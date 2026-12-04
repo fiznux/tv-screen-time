@@ -506,13 +506,18 @@ function renderTvs() {
     return `
       <article class="tv-card ${tv.isLocked ? 'is-locked' : ''}" data-tv-id="${tv.id}">
         <div class="tv-card-top">
-          <div>
-            <h3 class="tv-name">${svgIcon(isPhone ? 'phone' : 'tv', 17)}<span>${escapeHtml(tv.name)}</span></h3>
-            <div class="tv-meta-line">
-              <span class="tv-status-dot ${tv.isOnline ? 'online' : ''}"></span>
-              <span>${tv.isOnline ? 'Online' : formatLastSeen(tv.lastSeenAt)}</span>
-              ${tv.isMuted ? '<span>· Muted</span>' : ''}
-              ${tv.dailyLimitMinutes ? `<span>· ${tv.dailyLimitMinutes}m/day</span>` : ''}
+          <div class="tv-card-identity">
+            <div class="tv-device-badge ${tv.isLocked ? 'is-locked' : tv.isOnline ? 'is-online' : ''}" aria-hidden="true">
+              ${svgIcon(isPhone ? 'phone' : 'tv', 20)}
+            </div>
+            <div style="min-width:0;">
+              <h3 class="tv-name"><span>${escapeHtml(tv.name)}</span></h3>
+              <div class="tv-meta-line">
+                <span class="tv-status-dot ${tv.isOnline ? 'online' : ''}"></span>
+                <span>${tv.isOnline ? 'Online' : formatLastSeen(tv.lastSeenAt)}</span>
+                ${tv.isMuted ? '<span>· Muted</span>' : ''}
+                ${tv.dailyLimitMinutes ? `<span>· ${tv.dailyLimitMinutes}m/day</span>` : ''}
+              </div>
             </div>
           </div>
           <button class="btn-icon-more" data-action="more" data-tv="${tv.id}" aria-label="More device options" title="More options">
@@ -520,8 +525,10 @@ function renderTvs() {
           </button>
         </div>
 
-        <div class="tv-timer-box">
-          <div class="tv-countdown ${tv.isLocked ? 'is-locked-text' : (!tv.isPaused && rem > 0 && rem <= 120) ? 'is-urgent' : ''}" data-countdown="${tv.id}">${statusLabel}</div>
+        <div class="tv-timer-box ${tv.isLocked ? 'is-locked-well' : rem > 0 ? 'is-timer-well' : 'is-unlocked-well'}">
+          <div class="tv-countdown ${tv.isLocked ? 'is-locked-text' : (!tv.isPaused && rem > 0 && rem <= 120) ? 'is-urgent' : ''}" data-countdown="${tv.id}">
+            ${tv.isLocked ? `${svgIcon('lock', 18)}<span>Locked</span>` : statusLabel}
+          </div>
         </div>
 
         ${tv.pendingTimeRequest ? `
@@ -648,7 +655,13 @@ setInterval(() => {
     const node = document.querySelector(`[data-countdown="${tv.id}"]`);
     if (!node) continue;
     const rem = getLiveRemaining(tv);
-    node.textContent = tv.isLocked ? 'Locked' : tv.isPaused ? 'Paused' : rem > 0 ? formatDuration(rem) : 'Unlocked';
+    if (tv.isLocked) {
+      if (!node.querySelector('svg')) {
+        node.innerHTML = `${svgIcon('lock', 18)}<span>Locked</span>`;
+      }
+    } else {
+      node.textContent = tv.isPaused ? 'Paused' : rem > 0 ? formatDuration(rem) : 'Unlocked';
+    }
     node.classList.toggle('is-locked-text', Boolean(tv.isLocked));
     node.classList.toggle('is-urgent', !tv.isLocked && !tv.isPaused && rem > 0 && rem <= 120);
   }
