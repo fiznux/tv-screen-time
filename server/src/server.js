@@ -698,6 +698,32 @@ app.post('/api/tvs/pair', requireAuth, (req, res) => {
   res.status(201).json({ tv });
 });
 
+function freezeActiveTimer(tvId, now = Date.now()) {
+  const row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tvId);
+  if (!row) return;
+  const live = computeLiveTvState(row, now);
+  if (!live.isLocked && !live.isPaused && live.remainingSeconds > 0 && row.timer_ends_at) {
+    db.prepare(`
+      UPDATE tvs
+      SET remaining_seconds = ?, timer_ends_at = NULL, auto_paused = 1
+      WHERE id = ?
+    `).run(live.remainingSeconds, tvId);
+  }
+}
+
+function resumeAutoPausedTimer(tvId, now = Date.now()) {
+  const row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tvId);
+  if (!row) return;
+  if (!row.is_locked && !row.is_paused && row.auto_paused && Number(row.remaining_seconds || 0) > 0) {
+    const secs = Number(row.remaining_seconds);
+    db.prepare(`
+      UPDATE tvs
+      SET timer_ends_at = ?, auto_paused = 0
+      WHERE id = ?
+    `).run(now + secs * 1000, tvId);
+  }
+}
+
 function getActorDisplayName(user) {
   const name = String(user?.name || '').trim();
   if (name) return name;
@@ -740,7 +766,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     const secs = Math.round(minutes * 60);
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, is_paused = 0, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, is_paused = 0, auto_paused = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(secs, now + secs * 1000, row.id);
     logDetail = `gave +${minutes}m`;
@@ -752,7 +778,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     const nextEndsAt = live.isPaused ? null : now + nextRemaining * 1000;
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, auto_paused = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(nextRemaining, nextEndsAt, row.id);
     logDetail = `gave +${minutes}m`;
@@ -762,26 +788,26 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   } else if (action === 'pause') {
     if (!live.isLocked && live.remainingSeconds > 0) {
       db.prepare(`
-        UPDATE tvs SET is_paused = 1, remaining_seconds = ?, timer_ends_at = NULL WHERE id = ?
+        UPDATE tvs SET is_paused = 1, auto_paused = 0, remaining_seconds = ?, timer_ends_at = NULL WHERE id = ?
       `).run(live.remainingSeconds, row.id);
       logDetail = 'paused timer';
     }
   } else if (action === 'resume') {
     if (!live.isLocked && live.remainingSeconds > 0) {
       db.prepare(`
-        UPDATE tvs SET is_paused = 0, timer_ends_at = ? WHERE id = ?
+        UPDATE tvs SET is_paused = 0, auto_paused = 0, timer_ends_at = ? WHERE id = ?
       `).run(now + live.remainingSeconds * 1000, row.id);
       logDetail = 'resumed timer';
     }
   } else if (action === 'lock') {
     db.prepare(`
-      UPDATE tvs SET is_locked = 1, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
+      UPDATE tvs SET is_locked = 1, is_paused = 0, auto_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
     logDetail = 'locked device';
   } else if (action === 'unlock') {
     pendingTimeRequests.delete(row.id);
     db.prepare(`
-      UPDATE tvs SET is_locked = 0, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
+      UPDATE tvs SET is_locked = 0, is_paused = 0, auto_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
     logDetail = 'unlocked device';
   } else if (action === 'mute' || action === 'unmute') {
@@ -1722,6 +1748,11 @@ server.on('upgrade', async (request, socket, head) => {
                       last_seen_at = ?
                   WHERE id = ?
                 `).run(isAwake ?? null, enforcementMode ?? null, now, tv.id);
+                if (isAwake === 0) {
+                  freezeActiveTimer(tv.id, now);
+                } else if (isAwake === 1) {
+                  resumeAutoPausedTimer(tv.id, now);
+                }
                 if (stateChanged) {
                   broadcastTvState(tv.id);
                 }
@@ -1736,7 +1767,9 @@ server.on('upgrade', async (request, socket, head) => {
             set.delete(ws);
             if (set.size === 0) {
               tvConnections.delete(tv.id);
-              db.prepare('UPDATE tvs SET is_online = 0, last_seen_at = ? WHERE id = ?').run(Date.now(), tv.id);
+              const now = Date.now();
+              freezeActiveTimer(tv.id, now);
+              db.prepare('UPDATE tvs SET is_online = 0, last_seen_at = ? WHERE id = ?').run(now, tv.id);
               broadcastTvState(tv.id);
             }
           }
