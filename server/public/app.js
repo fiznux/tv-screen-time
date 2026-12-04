@@ -929,6 +929,8 @@ let qrStream = null;
 let qrTimer = null;
 let qrRearCameras = [];
 let qrActiveCameraIdx = 0;
+let qrCurrentZoom = 1;
+let qrZoomCaps = null;
 
 function stopQrScanner() {
   if (qrTimer) {
@@ -939,10 +941,49 @@ function stopQrScanner() {
     qrStream.getTracks().forEach((t) => t.stop());
     qrStream = null;
   }
+  qrZoomCaps = null;
+  qrCurrentZoom = 1;
   const video = el('qr-video');
   if (video) video.srcObject = null;
   el('qr-scanner-box')?.classList.add('hidden');
   el('btn-switch-camera')?.classList.add('hidden');
+  el('qr-zoom-bar')?.classList.add('hidden');
+}
+
+function setCameraZoom(zoomLevel) {
+  const track = qrStream?.getVideoTracks?.()[0];
+  if (!track || !qrZoomCaps) return;
+  const clamped = Math.min(qrZoomCaps.max, Math.max(qrZoomCaps.min, zoomLevel));
+  qrCurrentZoom = clamped;
+  track.applyConstraints({ advanced: [{ zoom: clamped }] }).catch(() => {});
+  document.querySelectorAll('.qr-zoom-btn').forEach((btn) => {
+    const z = Number(btn.dataset.zoom);
+    btn.classList.toggle('active', Math.abs(z - clamped) < 0.35);
+  });
+}
+
+function setupCameraZoom(track) {
+  const bar = el('qr-zoom-bar');
+  if (!track?.getCapabilities || !bar) return;
+  try {
+    const caps = track.getCapabilities();
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      qrZoomCaps = caps.zoom;
+      qrCurrentZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1));
+      bar.classList.remove('hidden');
+      bar.querySelectorAll('.qr-zoom-btn').forEach((btn) => {
+        const z = Number(btn.dataset.zoom);
+        btn.classList.toggle('hidden', z > caps.zoom.max + 0.1 || z < caps.zoom.min - 0.1);
+        btn.classList.toggle('active', z === 1);
+      });
+    } else {
+      qrZoomCaps = null;
+      bar.classList.add('hidden');
+    }
+  } catch {
+    qrZoomCaps = null;
+    bar.classList.add('hidden');
+  }
 }
 
 function applyCameraFocusConstraints(track, mode = 'continuous') {
@@ -1073,6 +1114,7 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
     const video = el('qr-video');
     video.srcObject = qrStream;
     await video.play();
+    setupCameraZoom(qrStream.getVideoTracks()[0]);
     el('qr-scanner-box')?.classList.remove('hidden');
 
     const detector = typeof window.BarcodeDetector === 'function'
@@ -1085,22 +1127,30 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
     const scanFrame = async () => {
       if (!qrStream) return;
       try {
-        if (detector && video.readyState >= 2) {
-          const codes = await detector.detect(video);
-          if (codes.length > 0 && handleScannedQrText(codes[0].rawValue)) return;
-        } else if (jsQrFn && ctx && video.readyState >= 2 && video.videoWidth > 0) {
-          const vw = video.videoWidth;
-          const vh = video.videoHeight;
-          const crop = Math.round(Math.min(vw, vh) * 0.72);
-          const sx = Math.round((vw - crop) / 2);
-          const sy = Math.round((vh - crop) / 2);
-          const target = Math.min(crop, 720);
-          canvas.width = target;
-          canvas.height = target;
-          ctx.drawImage(video, sx, sy, crop, crop, 0, 0, target, target);
-          const img = ctx.getImageData(0, 0, target, target);
-          const hit = jsQrFn(img.data, img.width, img.height);
-          if (hit?.data && handleScannedQrText(hit.data)) return;
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          if (detector) {
+            const codes = await detector.detect(video);
+            if (codes.length > 0 && handleScannedQrText(codes[0].rawValue)) return;
+          }
+          if (ctx && canvas) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            const crop = Math.round(Math.min(vw, vh) * 0.65);
+            const sx = Math.round((vw - crop) / 2);
+            const sy = Math.round((vh - crop) / 2);
+            const target = Math.min(crop, 800);
+            canvas.width = target;
+            canvas.height = target;
+            ctx.drawImage(video, sx, sy, crop, crop, 0, 0, target, target);
+            if (detector) {
+              const croppedCodes = await detector.detect(canvas);
+              if (croppedCodes.length > 0 && handleScannedQrText(croppedCodes[0].rawValue)) return;
+            } else if (jsQrFn) {
+              const img = ctx.getImageData(0, 0, target, target);
+              const hit = jsQrFn(img.data, img.width, img.height);
+              if (hit?.data && handleScannedQrText(hit.data)) return;
+            }
+          }
         }
       } catch {}
       qrTimer = setTimeout(scanFrame, 200);
@@ -1120,14 +1170,45 @@ el('qr-video')?.addEventListener('click', () => {
   setTimeout(() => applyCameraFocusConstraints(track, 'continuous'), 600);
 });
 
+el('qr-zoom-bar')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.qr-zoom-btn');
+  if (!btn) return;
+  const z = Number(btn.dataset.zoom);
+  if (Number.isFinite(z)) setCameraZoom(z);
+});
+
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+const qrScannerBox = el('qr-scanner-box');
+qrScannerBox?.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2 && qrZoomCaps) {
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchStartDist = Math.hypot(dx, dy);
+    pinchStartZoom = qrCurrentZoom;
+  }
+}, { passive: false });
+qrScannerBox?.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && qrZoomCaps && pinchStartDist > 0) {
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    const scale = dist / pinchStartDist;
+    setCameraZoom(pinchStartZoom * scale);
+  }
+}, { passive: false });
+
 el('btn-switch-camera')?.addEventListener('click', async () => {
   if (qrRearCameras.length <= 1) return;
   qrActiveCameraIdx = (qrActiveCameraIdx + 1) % qrRearCameras.length;
   const nextCam = qrRearCameras[qrActiveCameraIdx];
   try {
     const oldStream = qrStream;
-    const { stream } = await openRearCameraStream(nextCam.deviceId);
+    const { stream, track } = await openRearCameraStream(nextCam.deviceId);
     qrStream = stream;
+    setupCameraZoom(track);
     const video = el('qr-video');
     if (video) {
       video.srcObject = qrStream;

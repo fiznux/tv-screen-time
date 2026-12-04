@@ -871,6 +871,7 @@ textarea:focus {
   z-index: 95;
   background: #000000;
   overflow: hidden;
+  touch-action: none;
 }
 
 #qr-video {
@@ -920,6 +921,33 @@ textarea:focus {
   font-weight: 700;
   border: none;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.qr-zoom-bar {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+  background: rgba(17, 27, 33, 0.72);
+  padding: 5px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+
+.qr-zoom-btn {
+  min-width: 48px;
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qr-zoom-btn.active {
+  background: #25d366;
+  color: #0b141a;
 }
 
 .inline-feedback {
