@@ -376,15 +376,15 @@ class MainActivity : AppCompatActivity() {
     private fun updatePairedUi(state: TvLockState, wsConnected: Boolean) {
         findViewById<TextView>(R.id.txtTvName).text = state.tvName
         findViewById<TextView>(R.id.txtTimerState).text = when {
-            state.isLocked -> "LOCKED"
-            state.isPaused -> "PAUSED (${formatSeconds(state.remainingSeconds)})"
-            state.remainingSeconds > 0 -> "TIME LEFT: ${formatSeconds(state.remainingSeconds)}"
-            else -> "FREE (No active timer)"
+            state.isLocked -> "Locked"
+            state.isPaused -> "Paused • ${formatSeconds(state.remainingSeconds)}"
+            state.remainingSeconds > 0 -> "${formatSeconds(state.remainingSeconds)} left"
+            else -> "Unlocked"
         }
         findViewById<TextView>(R.id.txtConnectionState).text =
-            if (wsConnected) "Connected live to tv.playz.id" else "Syncing with tv.playz.id..."
+            if (wsConnected) "Connected" else "Connecting…"
         findViewById<TextView>(R.id.txtPinSyncStatus)?.text =
-            if (state.parentPin.length == 4) "Offline PIN: Synced & ready" else "Offline PIN: Waiting for sync"
+            if (state.parentPin.length == 4) "Offline PIN ready" else "Offline PIN not set"
     }
 
     private fun forceSyncNow() {

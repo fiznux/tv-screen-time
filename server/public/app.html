@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204l" />
+  <link rel="stylesheet" href="/styles.css?v=20261204o" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -191,6 +191,16 @@
       </div>
 
       <div id="tv-grid" class="tv-grid"></div>
+      <div id="partner-share-card" class="partner-share-card hidden">
+        <div>
+          <h4>Share with a partner</h4>
+          <p>Let another parent lock or add time from their phone.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="btn-share-partner" type="button" class="btn btn-primary btn-sm">Invite</button>
+          <button id="btn-dismiss-partner" type="button" class="btn-close" aria-label="Dismiss" style="width:30px;height:30px;font-size:13px;">✕</button>
+        </div>
+      </div>
       <div id="tv-empty" class="empty-state hidden">
         <img src="/icon.svg?v=20261203w" alt="" width="56" height="56" style="border-radius:14px;margin-bottom:10px;" />
         <h3>Add Your First Device</h3>
@@ -443,19 +453,15 @@
 
         <div class="setup-step-row">
           <span class="setup-step-badge">1</span>
-          <div><strong>Open the TV App</strong><p>Install &amp; launch <em>Screen Time Control</em> on your Android TV.</p></div>
+          <div><strong>Install on your TV</strong><p>Open <strong>Google Play Store</strong> on your Android TV, search <em>Screen Time Control</em>, and open it.</p></div>
         </div>
         <div class="setup-step-row">
           <span class="setup-step-badge">2</span>
-          <div><strong>Allow Display Over Apps</strong><p>Select <em>Grant Display Over Apps</em> and turn it ON so the lock screen covers YouTube &amp; Netflix.</p></div>
+          <div><strong>Allow Display Over Apps</strong><p>Tap <em>Grant Display Over Apps</em> and turn it ON so the lock screen covers YouTube &amp; streaming apps.</p></div>
         </div>
         <div class="setup-step-row">
           <span class="setup-step-badge">3</span>
-          <div><strong>Optional: Screenshot &amp; Lock Guard</strong><p>Enable <em>TV Screenshot</em> for live previews or <em>Lock Guard</em> for strict locking.</p></div>
-        </div>
-        <div class="setup-step-row">
-          <span class="setup-step-badge">4</span>
-          <div><strong>Enter the 6-Digit Code</strong><p>Tap <em>+ Add Device → Android TV</em> below and type the code shown on your TV.</p></div>
+          <div><strong>Scan the QR Code</strong><p>Point your phone's Camera at the QR code on your TV (or tap <em>+ Add Device</em> below) to pair.</p></div>
         </div>
       </div>
 
@@ -764,6 +770,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204n"></script>
+  <script type="module" src="/app.js?v=20261204o"></script>
 </body>
 </html>

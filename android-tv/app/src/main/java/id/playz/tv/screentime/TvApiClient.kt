@@ -127,6 +127,17 @@ class TvApiClient {
         return http.newWebSocket(req, listener)
     }
 
+    fun requestMoreTime(deviceToken: String, minutes: Int = 15): Boolean {
+        val body = JSONObject().put("minutes", minutes).toString()
+            .toRequestBody("application/json".toMediaType())
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/request-time")
+            .addHeader("x-device-token", deviceToken)
+            .post(body)
+            .build()
+        return http.newCall(req).execute().use { it.isSuccessful }
+    }
+
     companion object {
         fun parseState(obj: JSONObject): TvLockState {
             val isLocked = obj.optBoolean("isLocked", false)

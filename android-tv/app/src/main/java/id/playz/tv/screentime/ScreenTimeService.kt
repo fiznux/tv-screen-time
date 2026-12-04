@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
@@ -31,6 +32,15 @@ class ScreenTimeService : Service() {
     private var wsConnected = false
     private var lastChimedSecond = -1
     private var toneGenerator: ToneGenerator? = null
+
+    private val screenWakeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!isRunning) return
+            val state = store.loadState()
+            applyLockState(state)
+            webSocket?.let { sendHeartbeat(it) }
+        }
+    }
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -86,6 +96,11 @@ class ScreenTimeService : Service() {
 
         // Immediately restore persisted lock state after reboot/restart
         applyLockState(store.loadState())
+        val wakeFilter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenWakeReceiver, wakeFilter)
         mainHandler.post(tickRunnable)
         mainHandler.post(pollFallbackRunnable)
         connectSocket()
@@ -254,6 +269,10 @@ class ScreenTimeService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        try {
+            unregisterReceiver(screenWakeReceiver)
+        } catch (_: Exception) {
+        }
         mainHandler.removeCallbacksAndMessages(null)
         webSocket?.close(1000, null)
         toneGenerator?.release()

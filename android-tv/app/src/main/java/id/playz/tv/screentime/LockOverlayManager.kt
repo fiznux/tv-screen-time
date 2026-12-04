@@ -20,6 +20,7 @@ class LockOverlayManager(private val context: Context) {
     fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
 
     fun showLock(tvName: String) {
+        if (isPinPromptActive) return
         hideWarning()
         // 1. Show SYSTEM_ALERT_WINDOW overlay if granted (Play-Store-safe over Netflix/YouTube)
         if (canDrawOverlays() && overlayView == null) {
@@ -50,12 +51,31 @@ class LockOverlayManager(private val context: Context) {
                         View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
                         View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     )
+                val askBtn = view.findViewById<android.widget.Button>(R.id.btnOverlayAskMoreTime)
+                askBtn?.setOnClickListener {
+                    val token = StateStore(context).deviceToken ?: return@setOnClickListener
+                    askBtn.isEnabled = false
+                    askBtn.text = "Sending…"
+                    Thread {
+                        val ok = try { TvApiClient().requestMoreTime(token, 15) } catch (_: Exception) { false }
+                        view.post {
+                            askBtn.text = if (ok) "Sent to Parent ✓" else "Try again later"
+                            view.postDelayed({
+                                askBtn.isEnabled = true
+                                askBtn.text = "Ask for 15 min"
+                            }, 60_000L)
+                        }
+                    }.start()
+                }
                 val pinBtn = view.findViewById<android.widget.Button>(R.id.btnOverlayPinUnlock)
                 pinBtn?.setOnClickListener {
+                    isPinPromptActive = true
                     removeOverlayViewOnly()
                     bringLockActivityToFront(tvName, openPin = true)
                 }
-                if (pinBtn != null) {
+                if (askBtn != null) {
+                    askBtn.requestFocus()
+                } else if (pinBtn != null) {
                     pinBtn.requestFocus()
                 } else {
                     view.isFocusableInTouchMode = true
@@ -175,11 +195,14 @@ class LockOverlayManager(private val context: Context) {
     }
 
     fun hideLock() {
+        isPinPromptActive = false
         removeOverlayViewOnly()
         context.sendBroadcast(Intent(ACTION_UNLOCKED).setPackage(context.packageName))
     }
 
     companion object {
         const val ACTION_UNLOCKED = "id.playz.tv.screentime.ACTION_UNLOCKED"
+        @Volatile
+        var isPinPromptActive = false
     }
 }

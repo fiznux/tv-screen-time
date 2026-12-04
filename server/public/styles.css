@@ -1447,6 +1447,48 @@ textarea:focus {
   margin-top: 16px;
 }
 
+.time-request-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 128, 105, 0.08);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.time-request-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.partner-share-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.partner-share-card h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.partner-share-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .pair-qr-hero {
   display: flex;
   flex-direction: column;

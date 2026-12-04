@@ -407,6 +407,17 @@ function svgIcon(name, size = 16) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
 }
 
+let latestMembersCount = 1;
+
+function updatePartnerShareVisibility() {
+  const card = el('partner-share-card');
+  if (!card) return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('tv_partner_share_dismissed') === '1'; } catch {}
+  const show = tvs.length > 0 && latestMembersCount <= 1 && !dismissed;
+  card.classList.toggle('hidden', !show);
+}
+
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
@@ -419,23 +430,25 @@ function renderTvs() {
     grid.innerHTML = '';
     empty.classList.remove('hidden');
     emptyHelp?.classList.remove('hidden');
+    updatePartnerShareVisibility();
     return;
   }
 
-  el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'} paired • Live sync`;
+  el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'}`;
   actions?.classList.remove('hidden');
   empty.classList.add('hidden');
   emptyHelp?.classList.add('hidden');
+  updatePartnerShareVisibility();
   grid.innerHTML = tvs.map((tv) => {
     const isPhone = tv.deviceType === 'phone';
     const rem = getLiveRemaining(tv);
     const statusLabel = tv.isLocked
-      ? 'LOCKED'
+      ? 'Locked'
       : tv.isPaused
-        ? 'PAUSED'
+        ? 'Paused'
         : rem > 0
           ? formatDuration(rem)
-          : 'FREE';
+          : 'Unlocked';
 
     return `
       <article class="tv-card ${tv.isLocked ? 'is-locked' : ''}" data-tv-id="${tv.id}">
@@ -444,9 +457,7 @@ function renderTvs() {
             <h3 class="tv-name">${svgIcon(isPhone ? 'phone' : 'tv', 17)}<span>${escapeHtml(tv.name)}</span></h3>
             <div class="tv-pills">
               <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ ${formatLastSeen(tv.lastSeenAt)}`}</span>
-              ${tv.dailyLimitMinutes ? `<span class="pill">${tv.dailyLimitMinutes}m/day • ${String(tv.dailyResetHour ?? 6).padStart(2, '0')}:00</span>` : ''}
-              ${tv.isLocked ? '<span class="pill locked">Locked</span>' : ''}
-              ${tv.isPaused ? '<span class="pill paused">Paused</span>' : ''}
+              ${tv.dailyLimitMinutes ? `<span class="pill">${tv.dailyLimitMinutes}m/day</span>` : ''}
             </div>
           </div>
           <button class="btn-icon-more" data-action="more" data-tv="${tv.id}" aria-label="More device options" title="More options">
@@ -457,6 +468,16 @@ function renderTvs() {
         <div class="tv-timer-box">
           <div class="tv-countdown ${tv.isLocked ? 'is-locked-text' : (!tv.isPaused && rem > 0 && rem <= 120) ? 'is-urgent' : ''}" data-countdown="${tv.id}">${statusLabel}</div>
         </div>
+
+        ${tv.pendingTimeRequest ? `
+          <div class="time-request-bar">
+            <span>Asking for +${Number(tv.pendingTimeRequest.requestedMinutes || 15)}m</span>
+            <div class="time-request-actions">
+              <button class="btn btn-primary btn-sm" data-action="approve-time" data-tv="${tv.id}">Allow</button>
+              <button class="btn btn-ghost btn-sm" data-action="dismiss-time" data-tv="${tv.id}">✕</button>
+            </div>
+          </div>
+        ` : ''}
 
         <div class="tv-controls-primary">
           <button class="btn btn-primary btn-sm" data-action="start-10" data-tv="${tv.id}">+10m</button>
@@ -473,6 +494,8 @@ function renderTvs() {
 }
 
 function renderMembers(members, invites = []) {
+  latestMembersCount = members.length;
+  updatePartnerShareVisibility();
   const memberEmails = new Set(members.map((m) => String(m.email || '').toLowerCase()));
   const memberHtml = members.map((m) => `
     <div class="member-row">
@@ -775,6 +798,39 @@ el('form-join-invite')?.addEventListener('submit', async (e) => {
     await loadBootstrap();
   } catch (err) {
     setFeedback('join-invite-feedback', err.message || 'Invalid or expired invite', 'error');
+  }
+});
+
+el('btn-dismiss-partner')?.addEventListener('click', () => {
+  try { localStorage.setItem('tv_partner_share_dismissed', '1'); } catch {}
+  updatePartnerShareVisibility();
+});
+
+el('btn-share-partner')?.addEventListener('click', async () => {
+  if (!activeHousehold) return;
+  const btn = el('btn-share-partner');
+  const orig = btn?.textContent || 'Invite';
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Creating…'; }
+    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/invites`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    const url = res.inviteUrl;
+    if (navigator.share) {
+      await navigator.share({
+        title: `${activeHousehold.name} • Screen Time Control`,
+        text: `Join our ${activeHousehold.name} household to manage TV & phone screen time:`,
+        url
+      });
+    } else {
+      await navigator.clipboard?.writeText(url);
+      toast('Invite link copied!');
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') toast(err?.message || 'Could not create invite');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
   }
 });
 
@@ -1391,6 +1447,23 @@ let activeSheetTvId = null;
 
 async function handleTvAction(action, tvId) {
   try {
+    if (action === 'approve-time') {
+      await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'approve_time', minutes: 15 })
+      });
+      await openHousehold(activeHousehold.slug);
+      toast('Added 15 minutes!');
+      return;
+    }
+    if (action === 'dismiss-time') {
+      await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'dismiss_time' })
+      });
+      await openHousehold(activeHousehold.slug);
+      return;
+    }
     if (action === 'more') {
       activeSheetTvId = tvId;
       const tv = tvs.find((t) => t.id === tvId);

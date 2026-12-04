@@ -51,6 +51,23 @@ class LockActivity : AppCompatActivity() {
             showPinUnlockDialog()
         }
 
+        val askBtn = findViewById<Button>(R.id.btnAskMoreTime)
+        askBtn?.setOnClickListener {
+            val token = store.deviceToken ?: return@setOnClickListener
+            askBtn.isEnabled = false
+            askBtn.text = "Sending…"
+            Thread {
+                val ok = try { TvApiClient().requestMoreTime(token, 15) } catch (_: Exception) { false }
+                runOnUiThread {
+                    askBtn.text = if (ok) "Sent to Parent ✓" else "Try again later"
+                    askBtn.postDelayed({
+                        askBtn.isEnabled = true
+                        askBtn.text = "Ask for 15 min"
+                    }, 60_000L)
+                }
+            }.start()
+        }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // Intentionally blocked while device is locked
@@ -78,6 +95,7 @@ class LockActivity : AppCompatActivity() {
     }
 
     private fun showPinUnlockDialog() {
+        LockOverlayManager.isPinPromptActive = true
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             hint = "4-digit PIN"
@@ -90,16 +108,24 @@ class LockActivity : AppCompatActivity() {
                 val entered = input.text?.toString()?.trim() ?: ""
                 val state = store.loadState()
                 if (state.parentPin.length != 4) {
+                    LockOverlayManager.isPinPromptActive = false
                     Toast.makeText(this, "Offline PIN not set yet — ask a parent to unlock from their phone", Toast.LENGTH_SHORT).show()
                 } else if (entered == state.parentPin) {
+                    LockOverlayManager.isPinPromptActive = false
                     store.saveState(state.copy(isLocked = false, isPaused = false, remainingSeconds = 0, timerEndsAt = 0L))
                     LockOverlayManager(this).hideLock()
                     dismissToBackground()
                 } else {
+                    LockOverlayManager.isPinPromptActive = false
                     Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ ->
+                LockOverlayManager.isPinPromptActive = false
+            }
+            .setOnCancelListener {
+                LockOverlayManager.isPinPromptActive = false
+            }
             .show()
     }
 
@@ -145,6 +171,15 @@ class LockActivity : AppCompatActivity() {
         enableImmersiveLockMode()
         if (!store.loadState().isLocked) {
             dismissToBackground()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val state = store.loadState()
+        if (state.isLocked) {
+            LockOverlayManager.isPinPromptActive = false
+            LockOverlayManager(this).bringLockActivityToFront(state.tvName)
         }
     }
 

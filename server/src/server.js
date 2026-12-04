@@ -85,6 +85,7 @@ const tvConnections = new Map();
 const clientConnections = new Map();
 const lastSeenWriteAt = new Map();
 const pendingScreenshots = new Map(); // Map<tvId, { requestId: string, requestedAt: number }>
+const pendingTimeRequests = new Map(); // Map<tvId, { requestedMinutes: number, requestedAt: number, expiresAt: number }>
 const ephemeralScreenshots = new Map(); // Map<tvId, { imageDataUrl: string, capturedAt: number, timer: NodeJS.Timeout }>
 const EPHEMERAL_SCREENSHOT_TTL_MS = 30_000;
 const LAST_SEEN_DEBOUNCE_MS = 60_000;
@@ -103,6 +104,13 @@ function computeLiveTvState(row, now = Date.now()) {
   }
 
   const hh = db.prepare('SELECT parent_pin FROM households WHERE id = ?').get(row.household_id);
+  const rawReq = pendingTimeRequests.get(row.id);
+  const pendingTimeRequest = rawReq && rawReq.expiresAt > now
+    ? { requestedMinutes: rawReq.requestedMinutes, requestedAt: rawReq.requestedAt }
+    : null;
+  if (rawReq && rawReq.expiresAt <= now) {
+    pendingTimeRequests.delete(row.id);
+  }
 
   return {
     id: row.id,
@@ -120,6 +128,7 @@ function computeLiveTvState(row, now = Date.now()) {
     enforcementMode: row.enforcement_mode || 'overlay',
     lastScreenshotAt: row.last_screenshot_at || null,
     dailyLimitMinutes: row.daily_limit_minutes || null,
+    pendingTimeRequest,
     dailyResetHour: row.daily_reset_hour ?? 6,
     tzOffsetMinutes: row.tz_offset_minutes ?? 420,
     parentPin: hh?.parent_pin || '',
@@ -683,6 +692,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   const live = computeLiveTvState(row, now);
 
   if (action === 'start') {
+    pendingTimeRequests.delete(row.id);
     const minutes = Math.max(1, Math.min(720, Number(req.body?.minutes || 10)));
     const secs = Math.round(minutes * 60);
     db.prepare(`
@@ -690,8 +700,9 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       SET is_locked = 0, is_paused = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(secs, now + secs * 1000, row.id);
-  } else if (action === 'add') {
-    const minutes = Math.max(1, Math.min(240, Number(req.body?.minutes || 5)));
+  } else if (action === 'add' || action === 'approve_time') {
+    pendingTimeRequests.delete(row.id);
+    const minutes = Math.max(1, Math.min(240, Number(req.body?.minutes || (action === 'approve_time' ? 15 : 5))));
     const extraSecs = Math.round(minutes * 60);
     const nextRemaining = (live.isLocked ? 0 : live.remainingSeconds) + extraSecs;
     const nextEndsAt = live.isPaused ? null : now + nextRemaining * 1000;
@@ -700,6 +711,8 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(nextRemaining, nextEndsAt, row.id);
+  } else if (action === 'dismiss_time') {
+    pendingTimeRequests.delete(row.id);
   } else if (action === 'pause') {
     if (!live.isLocked) {
       db.prepare(`
@@ -717,6 +730,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       UPDATE tvs SET is_locked = 1, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
   } else if (action === 'unlock') {
+    pendingTimeRequests.delete(row.id);
     db.prepare(`
       UPDATE tvs SET is_locked = 0, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
@@ -888,6 +902,23 @@ app.get('/api/tv/pair/status', (req, res) => {
     tvName: row.tv_name,
     householdName: row.household_name || 'Home'
   });
+});
+
+app.post('/api/tv/request-time', (req, res) => {
+  const tv = getTvByDeviceToken(req);
+  if (!tv) return res.status(401).json({ error: 'Invalid device token' });
+  if (!checkRateLimit(`req_time:${tv.id}`, 1, 60_000)) {
+    return res.status(429).json({ error: 'Already sent — please wait a minute.' });
+  }
+  const now = Date.now();
+  const minutes = Math.max(5, Math.min(30, Number(req.body?.minutes || 15)));
+  pendingTimeRequests.set(tv.id, {
+    requestedMinutes: minutes,
+    requestedAt: now,
+    expiresAt: now + 5 * 60_000
+  });
+  broadcastTvState(tv.id);
+  res.json({ ok: true, requestedMinutes: minutes });
 });
 
 app.get('/api/tv/poll', (req, res) => {
