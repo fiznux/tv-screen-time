@@ -715,15 +715,21 @@ el('form-delete-account')?.addEventListener('submit', async (e) => {
   }
 });
 
-el('btn-switch-household')?.addEventListener('click', () => {
+function openHouseholdsModal() {
   renderHouseholdsModal(activeHousehold?.slug);
+  el('form-rename-household')?.classList.add('hidden');
+  setFeedback('rename-hh-feedback', '');
+  if (el('input-household-name')) {
+    el('input-household-name').value = activeHousehold?.name || '';
+  }
   el('modal-households')?.classList.remove('hidden');
-});
+}
+
+el('btn-switch-household')?.addEventListener('click', openHouseholdsModal);
 
 el('btn-account-households')?.addEventListener('click', () => {
   el('modal-account')?.classList.add('hidden');
-  renderHouseholdsModal(activeHousehold?.slug);
-  el('modal-households')?.classList.remove('hidden');
+  openHouseholdsModal();
 });
 
 el('households-list')?.addEventListener('click', (e) => {
@@ -987,15 +993,24 @@ document.querySelectorAll('[data-contact-form]').forEach((form) => {
 });
 
 el('btn-modal-rename-household')?.addEventListener('click', () => {
-  el('modal-households')?.classList.add('hidden');
-  el('modal-family')?.classList.remove('hidden');
-  document.querySelector('.setup-tab[data-family-tab="settings"]')?.click();
-  setTimeout(() => el('input-household-name')?.focus(), 50);
+  if (!activeHousehold || activeHousehold.role !== 'owner') return;
+  setFeedback('rename-hh-feedback', '');
+  if (el('input-household-name')) {
+    el('input-household-name').value = activeHousehold.name || '';
+  }
+  el('form-rename-household')?.classList.remove('hidden');
+  el('btn-modal-rename-household')?.classList.add('hidden');
+  setTimeout(() => {
+    const input = el('input-household-name');
+    input?.focus();
+    input?.select();
+  }, 30);
 });
 
-el('btn-new-household').addEventListener('click', () => {
-  el('modal-family').classList.add('hidden');
-  showView('view-create-household');
+el('btn-cancel-rename-household')?.addEventListener('click', () => {
+  el('form-rename-household')?.classList.add('hidden');
+  setFeedback('rename-hh-feedback', '');
+  el('btn-modal-rename-household')?.classList.toggle('hidden', activeHousehold?.role !== 'owner');
 });
 
 el('btn-leave-household')?.addEventListener('click', async () => {
@@ -1004,7 +1019,7 @@ el('btn-leave-household')?.addEventListener('click', async () => {
   try {
     await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/leave`, { method: 'POST' });
     trackEvent('household_left');
-    el('modal-family').classList.add('hidden');
+    el('modal-households')?.classList.add('hidden');
     if (ws) {
       ws.close();
       ws = null;
@@ -1862,7 +1877,8 @@ el('form-rename-household')?.addEventListener('submit', async (e) => {
     if (h) h.name = res.name;
     el('dash-hh-name').textContent = res.name;
     renderHouseholdsModal(activeHousehold.slug);
-    setFeedback('rename-hh-feedback', `✓ Renamed to "${res.name}"`, 'success');
+    el('form-rename-household')?.classList.add('hidden');
+    setFeedback('rename-hh-feedback', '');
     toast('Household renamed!');
   } catch (err) {
     setFeedback('rename-hh-feedback', err.message || 'Failed to rename household', 'error');
