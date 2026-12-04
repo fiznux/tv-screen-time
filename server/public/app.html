@@ -737,14 +737,17 @@
     <video id="qr-video" playsinline autoplay muted></video>
     <canvas id="qr-canvas" class="hidden"></canvas>
     <div class="qr-overlay">
-      <div class="qr-hint">Point camera at the QR code on your TV or phone</div>
+      <div class="qr-hint">Point camera at the QR code (tap screen to focus)</div>
       <div class="qr-reticle" aria-hidden="true"></div>
-      <button type="button" id="btn-stop-qr" class="btn qr-cancel-btn">Cancel</button>
+      <div style="display:flex;gap:10px;pointer-events:auto;">
+        <button type="button" id="btn-switch-camera" class="btn qr-cancel-btn hidden">Switch Lens</button>
+        <button type="button" id="btn-stop-qr" class="btn qr-cancel-btn">Cancel</button>
+      </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204d"></script>
+  <script type="module" src="/app.js?v=20261204e"></script>
 </body>
 </html>

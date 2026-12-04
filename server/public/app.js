@@ -927,6 +927,8 @@ el('input-pair-code')?.addEventListener('input', (e) => {
 // ── QR Code Scanner (BarcodeDetector + jsQR fallback) ──
 let qrStream = null;
 let qrTimer = null;
+let qrRearCameras = [];
+let qrActiveCameraIdx = 0;
 
 function stopQrScanner() {
   if (qrTimer) {
@@ -940,6 +942,81 @@ function stopQrScanner() {
   const video = el('qr-video');
   if (video) video.srcObject = null;
   el('qr-scanner-box')?.classList.add('hidden');
+  el('btn-switch-camera')?.classList.add('hidden');
+}
+
+function applyCameraFocusConstraints(track, mode = 'continuous') {
+  if (!track?.getCapabilities || !track.applyConstraints) return false;
+  try {
+    const caps = track.getCapabilities();
+    const adv = {};
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes(mode)) {
+      adv.focusMode = mode;
+    }
+    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+      adv.exposureMode = 'continuous';
+    }
+    if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes('continuous')) {
+      adv.whiteBalanceMode = 'continuous';
+    }
+    if (Object.keys(adv).length > 0) {
+      track.applyConstraints({ advanced: [adv] }).catch(() => {});
+    }
+    return Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous');
+  } catch {
+    return false;
+  }
+}
+
+async function openRearCameraStream(deviceId = null) {
+  const videoConstraints = deviceId
+    ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+  const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+  const track = stream.getVideoTracks()[0];
+  const hasAf = applyCameraFocusConstraints(track, 'continuous');
+  return { stream, track, hasAf };
+}
+
+async function startBestRearCamera() {
+  let { stream, track, hasAf } = await openRearCameraStream(null);
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const allVideo = devices.filter((d) => d.kind === 'videoinput');
+    const rear = allVideo.filter((d) => !/front|user|selfie/i.test(d.label || ''));
+    qrRearCameras = rear.length > 0 ? rear : allVideo;
+
+    const currentId = track?.getSettings?.().deviceId;
+    const currentIdx = qrRearCameras.findIndex((d) => d.deviceId === currentId);
+    qrActiveCameraIdx = currentIdx >= 0 ? currentIdx : 0;
+
+    // On multi-lens Android phones, facingMode:'environment' often picks a fixed-focus wide/macro lens.
+    // If current lens lacks continuous autofocus (or isn't camera2 0), probe other rear lenses.
+    if (qrRearCameras.length > 1 && (!hasAf || (track?.label && !/camera2\s*0\b/i.test(track.label)))) {
+      const candidates = qrRearCameras
+        .map((d, i) => ({ d, i }))
+        .filter(({ d }) => d.deviceId !== currentId)
+        .sort((a, b) => (/camera2\s*0\b/i.test(b.d.label) ? 1 : 0) - (/camera2\s*0\b/i.test(a.d.label) ? 1 : 0));
+
+      for (const { d, i } of candidates) {
+        try {
+          const probe = await openRearCameraStream(d.deviceId);
+          if (probe.hasAf || !hasAf) {
+            stream.getTracks().forEach((t) => t.stop());
+            stream = probe.stream;
+            track = probe.track;
+            hasAf = probe.hasAf;
+            qrActiveCameraIdx = i;
+            break;
+          } else {
+            probe.stream.getTracks().forEach((t) => t.stop());
+          }
+        } catch {}
+      }
+    }
+    el('btn-switch-camera')?.classList.toggle('hidden', qrRearCameras.length <= 1);
+  } catch {}
+  return stream;
 }
 
 function handleScannedQrText(raw) {
@@ -992,21 +1069,7 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
   }
   try {
     trackEvent('qr_scanner_started');
-    qrStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 }
-      },
-      audio: false
-    });
-    const videoTrack = qrStream.getVideoTracks()[0];
-    if (videoTrack?.getCapabilities && videoTrack.applyConstraints) {
-      const caps = videoTrack.getCapabilities();
-      if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-        videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-      }
-    }
+    qrStream = await startBestRearCamera();
     const video = el('qr-video');
     video.srcObject = qrStream;
     await video.play();
@@ -1026,21 +1089,53 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
           const codes = await detector.detect(video);
           if (codes.length > 0 && handleScannedQrText(codes[0].rawValue)) return;
         } else if (jsQrFn && ctx && video.readyState >= 2 && video.videoWidth > 0) {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const crop = Math.round(Math.min(vw, vh) * 0.72);
+          const sx = Math.round((vw - crop) / 2);
+          const sy = Math.round((vh - crop) / 2);
+          const target = Math.min(crop, 720);
+          canvas.width = target;
+          canvas.height = target;
+          ctx.drawImage(video, sx, sy, crop, crop, 0, 0, target, target);
+          const img = ctx.getImageData(0, 0, target, target);
           const hit = jsQrFn(img.data, img.width, img.height);
           if (hit?.data && handleScannedQrText(hit.data)) return;
         }
       } catch {}
-      qrTimer = setTimeout(scanFrame, 250);
+      qrTimer = setTimeout(scanFrame, 200);
     };
     scanFrame();
   } catch (err) {
     stopQrScanner();
     trackEvent('qr_scanner_error', { reason: err?.name || 'denied' });
     toast(err?.message || 'Camera permission denied');
+  }
+});
+
+el('qr-video')?.addEventListener('click', () => {
+  const track = qrStream?.getVideoTracks?.()[0];
+  if (!track) return;
+  applyCameraFocusConstraints(track, 'single-shot');
+  setTimeout(() => applyCameraFocusConstraints(track, 'continuous'), 600);
+});
+
+el('btn-switch-camera')?.addEventListener('click', async () => {
+  if (qrRearCameras.length <= 1) return;
+  qrActiveCameraIdx = (qrActiveCameraIdx + 1) % qrRearCameras.length;
+  const nextCam = qrRearCameras[qrActiveCameraIdx];
+  try {
+    const oldStream = qrStream;
+    const { stream } = await openRearCameraStream(nextCam.deviceId);
+    qrStream = stream;
+    const video = el('qr-video');
+    if (video) {
+      video.srcObject = qrStream;
+      await video.play();
+    }
+    oldStream?.getTracks().forEach((t) => t.stop());
+  } catch (err) {
+    toast(err?.message || 'Could not switch camera');
   }
 });
 
