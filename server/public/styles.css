@@ -1438,17 +1438,25 @@ textarea:focus {
 }
 
 .timer-value-input {
-  width: 84px;
-  border: none !important;
-  background: transparent !important;
+  width: 88px;
+  border: 1.5px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: var(--surface-2) !important;
   text-align: center;
-  font-size: 40px !important;
+  font-size: 34px !important;
   font-weight: 800 !important;
   letter-spacing: -0.03em;
   color: var(--text);
-  padding: 0 !important;
+  padding: 4px 8px !important;
   appearance: textfield;
   -moz-appearance: textfield;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.timer-value-input:focus {
+  outline: none;
+  border-color: var(--wa-teal) !important;
+  background: #ffffff !important;
 }
 
 .timer-value-input::-webkit-outer-spin-button,
