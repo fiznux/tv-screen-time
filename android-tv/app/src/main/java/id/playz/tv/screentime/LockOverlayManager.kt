@@ -125,9 +125,6 @@ class LockOverlayManager(private val context: Context) {
                     y = 36
                 }
                 val view = LayoutInflater.from(context).inflate(R.layout.overlay_warning, null)
-                view.setOnClickListener {
-                    bringLockActivityToFront(tvName)
-                }
                 wm.addView(view, params)
                 warningView = view
             } catch (_: Exception) {
