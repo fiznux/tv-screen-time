@@ -490,6 +490,7 @@ function renderTvs() {
             <h3 class="tv-name">${svgIcon(isPhone ? 'phone' : 'tv', 17)}<span>${escapeHtml(tv.name)}</span></h3>
             <div class="tv-pills">
               <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ ${formatLastSeen(tv.lastSeenAt)}`}</span>
+              ${tv.isMuted ? '<span class="pill">Muted</span>' : ''}
               ${tv.dailyLimitMinutes ? `<span class="pill">${tv.dailyLimitMinutes}m/day</span>` : ''}
             </div>
           </div>
@@ -1502,10 +1503,24 @@ async function handleTvAction(action, tvId) {
       await openHousehold(activeHousehold.slug);
       return;
     }
+    if (action === 'toggle-mute') {
+      const tv = tvs.find((t) => t.id === tvId);
+      const nextAction = tv?.isMuted ? 'unmute' : 'mute';
+      await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: nextAction })
+      });
+      await openHousehold(activeHousehold.slug);
+      toast(nextAction === 'mute' ? 'Device muted' : 'Device unmuted');
+      return;
+    }
     if (action === 'more') {
       activeSheetTvId = tvId;
       const tv = tvs.find((t) => t.id === tvId);
       el('device-actions-title').textContent = tv?.name || 'Device Options';
+      if (el('sheet-mute-label')) {
+        el('sheet-mute-label').textContent = tv?.isMuted ? 'Unmute Audio' : 'Mute Audio';
+      }
       el('device-actions-sub').textContent = tv?.deviceType === 'phone' ? 'Android Phone / Tablet' : 'Android TV / Google TV';
       el('modal-device-actions').classList.remove('hidden');
       return;

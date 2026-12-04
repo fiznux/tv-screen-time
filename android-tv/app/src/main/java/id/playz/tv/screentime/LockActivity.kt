@@ -145,9 +145,6 @@ class LockActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_APP_SWITCH,
                 KeyEvent.KEYCODE_MENU,
                 KeyEvent.KEYCODE_SEARCH,
-                KeyEvent.KEYCODE_VOLUME_UP,
-                KeyEvent.KEYCODE_VOLUME_DOWN,
-                KeyEvent.KEYCODE_VOLUME_MUTE,
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> return true
             }
         }

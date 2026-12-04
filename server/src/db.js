@@ -161,6 +161,7 @@ try { db.exec("ALTER TABLE tvs ADD COLUMN daily_limit_minutes INTEGER"); } catch
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN pair_secret TEXT"); } catch {}
 try { db.exec("ALTER TABLE users ADD COLUMN last_login_at INTEGER"); } catch {}
 try { db.exec("ALTER TABLE users ADD COLUMN last_seen_at INTEGER"); } catch {}

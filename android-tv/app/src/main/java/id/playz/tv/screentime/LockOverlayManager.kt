@@ -86,10 +86,7 @@ class LockOverlayManager(private val context: Context) {
                         KeyEvent.KEYCODE_BACK,
                         KeyEvent.KEYCODE_HOME,
                         KeyEvent.KEYCODE_APP_SWITCH,
-                        KeyEvent.KEYCODE_MENU,
-                        KeyEvent.KEYCODE_VOLUME_UP,
-                        KeyEvent.KEYCODE_VOLUME_DOWN,
-                        KeyEvent.KEYCODE_VOLUME_MUTE -> true
+                        KeyEvent.KEYCODE_MENU -> true
                         else -> false
                     }
                 }

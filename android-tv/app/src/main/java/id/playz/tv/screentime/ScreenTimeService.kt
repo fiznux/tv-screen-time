@@ -32,6 +32,7 @@ class ScreenTimeService : Service() {
     private var wsConnected = false
     private var lastChimedSecond = -1
     private var toneGenerator: ToneGenerator? = null
+    private var lastAppliedMute: Boolean? = null
 
     private val screenWakeReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -212,6 +213,7 @@ class ScreenTimeService : Service() {
     }
 
     private fun applyLockState(state: TvLockState) {
+        applyMuteState(state.isMuted)
         if (state.isLocked) {
             lastChimedSecond = -1
             overlay.showLock(state.tvName)
@@ -223,6 +225,25 @@ class ScreenTimeService : Service() {
             } else {
                 overlay.hideWarning()
             }
+        }
+    }
+
+    private fun applyMuteState(muted: Boolean) {
+        if (lastAppliedMute == muted) return
+        lastAppliedMute = muted
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    if (muted) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+                    0
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                am.setStreamMute(AudioManager.STREAM_MUSIC, muted)
+            }
+        } catch (_: Exception) {
         }
     }
 

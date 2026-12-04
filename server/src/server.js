@@ -121,6 +121,7 @@ function computeLiveTvState(row, now = Date.now()) {
     isAwake: Boolean(row.is_awake),
     isLocked,
     isPaused,
+    isMuted: Boolean(row.is_muted),
     remainingSeconds,
     timerEndsAt: row.timer_ends_at || null,
     lastSeenAt: row.last_seen_at || null,
@@ -734,6 +735,8 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     db.prepare(`
       UPDATE tvs SET is_locked = 0, is_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
+  } else if (action === 'mute' || action === 'unmute') {
+    db.prepare('UPDATE tvs SET is_muted = ? WHERE id = ?').run(action === 'mute' ? 1 : 0, row.id);
   } else if (action === 'rename') {
     const newName = String(req.body?.name || '').trim().slice(0, 50);
     if (!newName) return res.status(400).json({ error: 'Name required' });

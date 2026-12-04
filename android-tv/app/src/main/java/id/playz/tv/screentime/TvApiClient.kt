@@ -146,7 +146,8 @@ class TvApiClient {
             val endsAt = if (obj.isNull("timerEndsAt")) 0L else obj.optLong("timerEndsAt", 0L)
             val name = obj.optString("name", obj.optString("tvName", "Living Room TV"))
             val pin = obj.optString("parentPin", "")
-            return TvLockState(isLocked, isPaused, rem, endsAt, name, pin)
+            val isMuted = obj.optBoolean("isMuted", false)
+            return TvLockState(isLocked, isPaused, rem, endsAt, name, pin, isMuted)
         }
     }
 }
