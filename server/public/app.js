@@ -401,14 +401,18 @@ function svgIcon(name, size = 16) {
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
-  el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'} paired • Live sync`;
+  const actions = el('dash-actions');
 
   if (tvs.length === 0) {
+    el('dash-hh-meta').textContent = 'No devices yet';
+    actions?.classList.add('hidden');
     grid.innerHTML = '';
     empty.classList.remove('hidden');
     return;
   }
 
+  el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'} paired • Live sync`;
+  actions?.classList.remove('hidden');
   empty.classList.add('hidden');
   grid.innerHTML = tvs.map((tv) => {
     const isPhone = tv.deviceType === 'phone';
@@ -774,6 +778,10 @@ el('btn-empty-add-tv').addEventListener('click', () => {
 });
 el('btn-open-setup-guide')?.addEventListener('click', () => {
   trackEvent('setup_guide_opened', { source: 'dashboard' });
+  el('modal-setup-guide').classList.remove('hidden');
+});
+el('btn-empty-guide')?.addEventListener('click', () => {
+  trackEvent('setup_guide_opened', { source: 'empty_state' });
   el('modal-setup-guide').classList.remove('hidden');
 });
 el('btn-add-modal-guide')?.addEventListener('click', () => {
