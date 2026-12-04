@@ -33,6 +33,7 @@ class ScreenTimeService : Service() {
     private var lastChimedSecond = -1
     private var toneGenerator: ToneGenerator? = null
     private var lastAppliedMute: Boolean? = null
+    private var lastUsageUploadMs = 0L
 
     private val screenWakeReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -233,6 +234,22 @@ class ScreenTimeService : Service() {
             .put("enforcementMode", mode)
             .toString()
         ws.send(msg)
+        maybeUploadAppUsage(isAwake)
+    }
+
+    private fun maybeUploadAppUsage(isAwake: Boolean) {
+        if (!isAwake) return
+        val token = store.deviceToken ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastUsageUploadMs < 60_000L) return
+        if (!AppUsageTracker.hasUsagePermission(this)) return
+        lastUsageUploadMs = now
+        executor.execute {
+            val apps = AppUsageTracker.getTodayUsage(this)
+            if (apps.isNotEmpty()) {
+                api.uploadAppUsage(token, AppUsageTracker.getTodayDateString(), apps)
+            }
+        }
     }
 
     private fun scheduleReconnect() {

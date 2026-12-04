@@ -1742,6 +1742,99 @@ async function handleTvAction(action, tvId) {
       toast('Sleep / blackout sent to TV');
       return;
     }
+    if (action === 'usage') {
+      const tv = tvs.find((t) => t.id === tvId);
+      if (el('device-usage-title')) el('device-usage-title').textContent = tv?.name || 'App Usage';
+      const tabsEl = el('usage-day-tabs');
+      const bodyEl = el('device-usage-body');
+      tabsEl?.classList.add('hidden');
+      if (bodyEl) bodyEl.innerHTML = '<div class="device-log-row"><span class="device-log-text muted">Loading…</span></div>';
+      el('modal-device-usage')?.classList.remove('hidden');
+
+      const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/usage`);
+      const days = res.days || [];
+      if (!days.length) {
+        if (bodyEl) {
+          bodyEl.innerHTML = `
+            <div class="usage-summary-card">
+              <span class="usage-summary-label">No app usage recorded yet</span>
+              <span class="usage-summary-total">0m</span>
+            </div>
+            <p class="muted" style="margin:0; font-size:13px; line-height:1.5;">
+              Enable <strong>Usage Access</strong> for Screen Time Control in Android Settings on this device to see which apps kids watch.
+            </p>
+          `;
+        }
+        return;
+      }
+
+      const formatUsageDur = (secs) => {
+        const s = Math.max(0, Math.round(Number(secs || 0)));
+        if (s < 60) return '<1m';
+        const h = Math.floor(s / 3600);
+        const m = Math.round((s % 3600) / 60);
+        return h > 0 ? `${h}h ${m}m` : `${m}m`;
+      };
+
+      const formatDayLabel = (isoDate) => {
+        const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+        const yestIso = new Date(Date.now() - 86_400_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+        if (isoDate === todayIso) return 'Today';
+        if (isoDate === yestIso) return 'Yesterday';
+        const d = new Date(`${isoDate}T00:00:00`);
+        return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      };
+
+      const barColors = ['#008069', '#0ea5e9', '#f59e0b', '#6366f1', '#ec4899', '#64748b'];
+
+      const renderDay = (idx) => {
+        const day = days[idx] || days[0];
+        if (tabsEl) {
+          tabsEl.querySelectorAll('.usage-day-pill').forEach((p, i) => p.classList.toggle('is-active', i === idx));
+        }
+        const topSecs = Math.max(1, day.apps[0]?.secondsUsed || 1);
+        if (bodyEl) {
+          bodyEl.innerHTML = `
+            <div class="usage-summary-card">
+              <span class="usage-summary-label">${escapeHtml(formatDayLabel(day.date))} · Total</span>
+              <span class="usage-summary-total">${escapeHtml(formatUsageDur(day.totalSeconds))}</span>
+            </div>
+            <div class="usage-apps-list">
+              ${day.apps.map((app, i) => {
+                const pct = Math.max(6, Math.round((app.secondsUsed / topSecs) * 100));
+                const color = barColors[i % barColors.length];
+                return `
+                  <div class="usage-app-row">
+                    <div class="usage-app-head">
+                      <span class="usage-app-name">${escapeHtml(app.appName)}</span>
+                      <span class="usage-app-dur">${escapeHtml(formatUsageDur(app.secondsUsed))}</span>
+                    </div>
+                    <div class="usage-bar-track">
+                      <div class="usage-bar-fill" style="width:${pct}%; background:${color};"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      };
+
+      if (tabsEl) {
+        tabsEl.innerHTML = days.map((d, i) => `
+          <button type="button" class="usage-day-pill ${i === 0 ? 'is-active' : ''}" data-usage-day="${i}">
+            ${escapeHtml(formatDayLabel(d.date))}
+          </button>
+        `).join('');
+        tabsEl.classList.toggle('hidden', days.length <= 1);
+        tabsEl.onclick = (ev) => {
+          const pill = ev.target.closest('[data-usage-day]');
+          if (pill) renderDay(Number(pill.dataset.usageDay));
+        };
+      }
+      renderDay(0);
+      return;
+    }
     if (action === 'logs') {
       const tv = tvs.find((t) => t.id === tvId);
       if (el('device-logs-title')) el('device-logs-title').textContent = tv?.name || 'Activity Log';

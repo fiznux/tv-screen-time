@@ -570,3 +570,56 @@ test('device activity logs keep 7 days of history and prune logs older than 7 da
   const remainingOld = db.prepare('SELECT COUNT(*) AS c FROM device_logs WHERE tv_id = ? AND created_at = ?').get(tv.id, eightDaysAgo);
   assert.equal(remainingOld.c, 0);
 });
+
+test('app usage breakdown stores daily usage, keeps 7 days, and prunes older than 7 days', async () => {
+  const parent = 'dev:uid-usage:usage@example.com:Usage Parent';
+  await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Usage Home', slug: 'usage-home' }
+  });
+  const { tv, deviceToken } = await pairDevice({
+    token: parent,
+    householdSlug: 'usage-home',
+    name: 'Usage TV'
+  });
+
+  // Unauthenticated -> 401
+  assert.equal((await api('/api/tv/usage', { method: 'POST', body: { apps: [] } })).status, 401);
+
+  const todayDate = new Date(Date.now() + 420 * 60_000).toISOString().slice(0, 10);
+  const oldDate = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+
+  // Old 10-day-ago upload gets pruned
+  await api('/api/tv/usage', {
+    method: 'POST',
+    deviceToken,
+    body: {
+      date: oldDate,
+      apps: [{ packageName: 'com.old.app', appName: 'Old App', secondsUsed: 600 }]
+    }
+  });
+
+  // Today upload
+  const upRes = await api('/api/tv/usage', {
+    method: 'POST',
+    deviceToken,
+    body: {
+      date: todayDate,
+      apps: [
+        { packageName: 'com.netflix.ninja', appName: 'Netflix', secondsUsed: 900 },
+        { packageName: 'com.google.android.youtube.tv', appName: 'YouTube', secondsUsed: 2700 }
+      ]
+    }
+  });
+  assert.equal(upRes.status, 200);
+  assert.equal(upRes.data.count, 2);
+
+  const usageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
+  assert.equal(usageRes.status, 200);
+  assert.equal(usageRes.data.days.length, 1);
+  assert.equal(usageRes.data.days[0].date, todayDate);
+  assert.equal(usageRes.data.days[0].totalSeconds, 3600);
+  assert.equal(usageRes.data.days[0].apps[0].appName, 'YouTube');
+  assert.equal(usageRes.data.days[0].apps[1].appName, 'Netflix');
+});

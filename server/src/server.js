@@ -740,12 +740,20 @@ function getActorDisplayName(user) {
 
 const LOG_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+function formatUsageDate(nowMs, tzOffsetMinutes = 420) {
+  const d = new Date(nowMs + Number(tzOffsetMinutes || 0) * 60_000);
+  return d.toISOString().slice(0, 10);
+}
+
 function pruneExpiredLogs(tvId = null, now = Date.now()) {
   const cutoff = now - LOG_RETENTION_MS;
+  const cutoffDate = new Date(cutoff).toISOString().slice(0, 10);
   if (tvId) {
     db.prepare('DELETE FROM device_logs WHERE tv_id = ? AND created_at < ?').run(tvId, cutoff);
+    db.prepare('DELETE FROM device_app_usage WHERE tv_id = ? AND usage_date < ?').run(tvId, cutoffDate);
   } else {
     db.prepare('DELETE FROM device_logs WHERE created_at < ?').run(cutoff);
+    db.prepare('DELETE FROM device_app_usage WHERE usage_date < ?').run(cutoffDate);
   }
 }
 
@@ -905,6 +913,37 @@ app.get('/api/tvs/:id/logs', requireAuth, (req, res) => {
     LIMIT 200
   `).all(row.id, cutoff);
   res.json({ logs });
+});
+
+app.get('/api/tvs/:id/usage', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) {
+    return res.status(404).json({ error: 'Device not found' });
+  }
+  const now = Date.now();
+  pruneExpiredLogs(row.id, now);
+  const cutoffDate = new Date(now - LOG_RETENTION_MS).toISOString().slice(0, 10);
+  const rows = db.prepare(`
+    SELECT usage_date AS usageDate, package_name AS packageName, app_name AS appName, seconds_used AS secondsUsed
+    FROM device_app_usage
+    WHERE tv_id = ? AND usage_date >= ?
+    ORDER BY usage_date DESC, seconds_used DESC
+  `).all(row.id, cutoffDate);
+
+  const byDate = new Map();
+  for (const r of rows) {
+    if (!byDate.has(r.usageDate)) {
+      byDate.set(r.usageDate, { date: r.usageDate, totalSeconds: 0, apps: [] });
+    }
+    const day = byDate.get(r.usageDate);
+    day.totalSeconds += Number(r.secondsUsed || 0);
+    day.apps.push({
+      packageName: r.packageName,
+      appName: r.appName,
+      secondsUsed: Number(r.secondsUsed || 0)
+    });
+  }
+  res.json({ days: Array.from(byDate.values()) });
 });
 
 app.delete('/api/tvs/:id', requireAuth, (req, res) => {
@@ -1212,6 +1251,41 @@ app.post('/api/tv/ack', (req, res) => {
 
   broadcastTvState(row.id);
   res.json({ ok: true });
+});
+
+app.post('/api/tv/usage', (req, res) => {
+  const row = getTvByDeviceToken(req);
+  if (!row) return res.status(401).json({ error: 'Invalid device token', unpaired: true });
+
+  const now = Date.now();
+  const rawDate = String(req.body?.date || '').trim();
+  const usageDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? rawDate
+    : formatUsageDate(now, row.tz_offset_minutes);
+
+  const rawApps = Array.isArray(req.body?.apps) ? req.body.apps.slice(0, 30) : [];
+  const upsert = db.prepare(`
+    INSERT INTO device_app_usage (tv_id, usage_date, package_name, app_name, seconds_used, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(tv_id, usage_date, package_name) DO UPDATE SET
+      app_name = excluded.app_name,
+      seconds_used = MAX(device_app_usage.seconds_used, excluded.seconds_used),
+      updated_at = excluded.updated_at
+  `);
+
+  let count = 0;
+  runInTransaction(() => {
+    for (const item of rawApps) {
+      const pkg = String(item?.packageName || '').trim().slice(0, 120);
+      const appName = String(item?.appName || pkg).trim().slice(0, 80);
+      const secs = Math.max(0, Math.min(86400, Math.round(Number(item?.secondsUsed || 0))));
+      if (!pkg || secs <= 0) continue;
+      upsert.run(row.id, usageDate, pkg, appName, secs, now);
+      count++;
+    }
+  });
+  pruneExpiredLogs(row.id, now);
+  res.json({ ok: true, date: usageDate, count });
 });
 
 // ══════════════════════════════════════════════════════════════

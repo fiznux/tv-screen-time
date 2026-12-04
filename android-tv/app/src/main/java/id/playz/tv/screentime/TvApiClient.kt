@@ -102,6 +102,32 @@ class TvApiClient {
         }
     }
 
+    fun uploadAppUsage(deviceToken: String, date: String, apps: List<AppUsageEntry>) {
+        if (apps.isEmpty()) return
+        val arr = org.json.JSONArray()
+        for (app in apps) {
+            arr.put(
+                JSONObject()
+                    .put("packageName", app.packageName)
+                    .put("appName", app.appName)
+                    .put("secondsUsed", app.secondsUsed)
+            )
+        }
+        val payload = JSONObject()
+            .put("date", date)
+            .put("apps", arr)
+            .toString()
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/usage")
+            .addHeader("x-device-token", deviceToken)
+            .post(payload.toRequestBody(jsonMedia))
+            .build()
+        try {
+            http.newCall(req).execute().close()
+        } catch (_: Exception) {
+        }
+    }
+
     fun sendAck(deviceToken: String, isAwake: Boolean, enforcementMode: String) {
         val payload = JSONObject()
             .put("isAwake", isAwake)
@@ -110,6 +136,32 @@ class TvApiClient {
             .toString()
         val req = Request.Builder()
             .url("${BuildConfig.SERVER_BASE_URL}/api/tv/ack")
+            .addHeader("x-device-token", deviceToken)
+            .post(payload.toRequestBody(jsonMedia))
+            .build()
+        try {
+            http.newCall(req).execute().close()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun uploadAppUsage(deviceToken: String, date: String, apps: List<AppUsageEntry>) {
+        if (apps.isEmpty()) return
+        val arr = org.json.JSONArray()
+        for (app in apps) {
+            arr.put(
+                JSONObject()
+                    .put("packageName", app.packageName)
+                    .put("appName", app.appName)
+                    .put("secondsUsed", app.secondsUsed)
+            )
+        }
+        val payload = JSONObject()
+            .put("date", date)
+            .put("apps", arr)
+            .toString()
+        val req = Request.Builder()
+            .url("${BuildConfig.SERVER_BASE_URL}/api/tv/usage")
             .addHeader("x-device-token", deviceToken)
             .post(payload.toRequestBody(jsonMedia))
             .build()

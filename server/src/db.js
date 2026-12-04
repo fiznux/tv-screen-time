@@ -159,6 +159,18 @@ db.exec(`
     FOREIGN KEY (tv_id) REFERENCES tvs(id) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS idx_device_logs_tv ON device_logs(tv_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS device_app_usage (
+    tv_id TEXT NOT NULL,
+    usage_date TEXT NOT NULL,
+    package_name TEXT NOT NULL,
+    app_name TEXT NOT NULL,
+    seconds_used INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (tv_id, usage_date, package_name),
+    FOREIGN KEY (tv_id) REFERENCES tvs(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_device_app_usage_tv_date ON device_app_usage(tv_id, usage_date DESC);
 `);
 
 // Safe additive migrations for existing SQLite databases

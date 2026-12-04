@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204al" />
+  <link rel="stylesheet" href="/styles.css?v=20261205a" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -394,6 +394,13 @@
           </span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
+        <button type="button" class="sheet-group-row" data-sheet-action="usage">
+          <span class="sheet-action-left">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>App Usage</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
         <button type="button" class="sheet-group-row" data-sheet-action="logs">
           <span class="sheet-action-left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
@@ -762,6 +769,21 @@
     </div>
   </div>
 
+  <!-- Modal: Device App Usage Breakdown -->
+  <div id="modal-device-usage" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="device-usage-title">App Usage</h3>
+          <span id="device-usage-sub" class="muted" style="font-size:12px;">Daily breakdown · Last 7 days</span>
+        </div>
+        <button type="button" class="btn-close" data-close="modal-device-usage">✕</button>
+      </div>
+      <div id="usage-day-tabs" class="usage-day-tabs hidden"></div>
+      <div id="device-usage-body" class="device-usage-body"></div>
+    </div>
+  </div>
+
   <!-- Modal: Device Activity Log -->
   <div id="modal-device-logs" class="modal hidden">
     <div class="modal-card">
@@ -869,6 +891,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204ao"></script>
+  <script type="module" src="/app.js?v=20261205a"></script>
 </body>
 </html>

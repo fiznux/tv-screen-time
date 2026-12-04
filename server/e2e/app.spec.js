@@ -226,6 +226,30 @@ test('dashboard household create, ellipsis rename/leave, and Daily Schedule togg
   await expect(page.locator('.device-log-day-header').first()).toHaveText('Today');
   await page.locator('[data-close="modal-device-logs"]').click();
 
+  // 4c. Check App Usage Breakdown modal
+  const { tv } = await pairRes.json();
+  const statusRes = await page.request.get(`${baseUrl}/api/tv/pair/status?code=${code}`, {
+    headers: { 'x-pair-secret': (await pairReq.json()).pairSecret }
+  });
+  const { deviceToken } = await statusRes.json();
+  await page.request.post(`${baseUrl}/api/tv/usage`, {
+    headers: { 'x-device-token': deviceToken },
+    data: {
+      apps: [
+        { packageName: 'com.google.android.youtube.tv', appName: 'YouTube', secondsUsed: 2700 },
+        { packageName: 'com.netflix.ninja', appName: 'Netflix', secondsUsed: 900 }
+      ]
+    }
+  });
+  await page.locator('.tv-card [data-action="more"]').click();
+  await page.locator('#modal-device-actions [data-sheet-action="usage"]').click();
+  await expect(page.locator('#modal-device-usage')).toBeVisible();
+  await expect(page.locator('.usage-summary-total')).toHaveText('1h 0m');
+  await expect(page.locator('.usage-apps-list')).toContainText('YouTube');
+  await expect(page.locator('.usage-apps-list')).toContainText('45m');
+  await expect(page.locator('.usage-apps-list')).toContainText('Netflix');
+  await page.locator('[data-close="modal-device-usage"]').click();
+
   // 5. Leave Household via ellipsis menu -> warning modal -> Cancel first, then Confirm CTA
   await page.locator('#btn-switch-household').click();
   await page.locator('.hh-more-btn').first().click();
