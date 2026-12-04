@@ -188,6 +188,7 @@ function savePendingPairFromRoute() {
 }
 
 function setAddDeviceModalMode(mode, formattedCode = '', deviceType = 'tv') {
+  resetPairFeedback();
   const isQr = mode === 'qr';
   const isPhone = deviceType === 'phone';
   el('pair-manual-section')?.classList.toggle('hidden', isQr);
