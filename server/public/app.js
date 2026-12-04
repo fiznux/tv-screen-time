@@ -794,6 +794,15 @@ el('households-list')?.addEventListener('click', async (e) => {
     if (!slug) return;
     pendingLeaveHouseholdSlug = slug;
     if (el('leave-hh-title')) el('leave-hh-title').textContent = `Leave "${hhName}"?`;
+    if (el('leave-hh-risk')) {
+      const isSoloActive = slug === activeHousehold?.slug && latestMembersCount <= 1;
+      const isSharedActive = slug === activeHousehold?.slug && latestMembersCount > 1;
+      el('leave-hh-risk').textContent = isSoloActive
+        ? 'You are the only member. Leaving will permanently delete this household and unpair all devices.'
+        : isSharedActive
+          ? 'You will lose access to this household and its devices. Ownership will transfer to another member.'
+          : 'You will lose access to this household. If no members remain, it will be permanently deleted along with all paired devices.';
+    }
     setFeedback('leave-hh-feedback', '');
     el('modal-leave-household')?.classList.remove('hidden');
     return;

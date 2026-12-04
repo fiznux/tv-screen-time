@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204ah" />
+  <link rel="stylesheet" href="/styles.css?v=20261204ai" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -313,13 +313,13 @@
 
   <!-- Modal: Leave Household Confirmation -->
   <div id="modal-leave-household" class="modal hidden">
-    <div class="modal-card">
+    <div class="modal-card modal-confirm-card">
       <div class="leave-warning-icon" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </div>
-      <h3 id="leave-hh-title" style="margin:0 0 8px;">Leave Household?</h3>
-      <p id="leave-hh-risk" class="muted" style="margin:0 0 16px; font-size:13px; line-height:1.55;">
-        You will lose access to this household and its paired devices. If you are the only member, leaving will <strong>permanently delete</strong> this household and unpair all its TVs and phones. If another co-parent is in this household, ownership will transfer to them.
+      <h3 id="leave-hh-title" class="modal-confirm-title">Leave Household?</h3>
+      <p id="leave-hh-risk" class="modal-confirm-body">
+        You'll lose access to this household. If no members remain, it will be permanently deleted along with all paired devices.
       </p>
       <div id="leave-hh-feedback" class="inline-feedback hidden" role="alert"></div>
       <button id="btn-confirm-leave-hh" type="button" class="btn btn-danger-solid btn-block">Leave Household</button>
@@ -870,6 +870,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204am"></script>
+  <script type="module" src="/app.js?v=20261204an"></script>
 </body>
 </html>

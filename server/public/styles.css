@@ -1451,10 +1451,33 @@ textarea:focus {
   color: var(--primary);
 }
 
+.modal-confirm-card {
+  text-align: center;
+  padding-top: 26px;
+}
+
+.modal-confirm-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.modal-confirm-body {
+  margin: 0 auto 22px;
+  max-width: 310px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .btn-danger-solid {
+  min-height: 48px;
   background: #dc2626;
   border-color: #dc2626;
   color: #ffffff;
+  font-weight: 700;
 }
 
 .btn-danger-solid:hover {
@@ -1465,12 +1488,12 @@ textarea:focus {
 .btn-text-cancel {
   display: block;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
   padding: 10px 12px;
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -1481,15 +1504,15 @@ textarea:focus {
 }
 
 .leave-warning-icon {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
   background: #fef2f2;
   color: #dc2626;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 10px;
+  margin: 0 auto 14px;
 }
 
 .otp-box-group {
@@ -1539,10 +1562,33 @@ textarea:focus {
 }
 
 @media (max-width: 390px) {
-  .btn-danger-solid {
+  .modal-confirm-card {
+  text-align: center;
+  padding-top: 26px;
+}
+
+.modal-confirm-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.modal-confirm-body {
+  margin: 0 auto 22px;
+  max-width: 310px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.btn-danger-solid {
+  min-height: 48px;
   background: #dc2626;
   border-color: #dc2626;
   color: #ffffff;
+  font-weight: 700;
 }
 
 .btn-danger-solid:hover {
@@ -1553,12 +1599,12 @@ textarea:focus {
 .btn-text-cancel {
   display: block;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
   padding: 10px 12px;
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -1569,15 +1615,15 @@ textarea:focus {
 }
 
 .leave-warning-icon {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
   background: #fef2f2;
   color: #dc2626;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 10px;
+  margin: 0 auto 14px;
 }
 
 .otp-box-group {
