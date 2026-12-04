@@ -1623,6 +1623,43 @@ el('modal-device-actions')?.addEventListener('click', (e) => {
   handleTvAction(action, tvId);
 });
 
+function syncCustomTimerPresets(mins) {
+  document.querySelectorAll('#timer-presets .timer-preset-pill').forEach((pill) => {
+    pill.classList.toggle('active', Number(pill.dataset.mins) === Number(mins));
+  });
+}
+
+el('btn-timer-minus')?.addEventListener('click', () => {
+  const input = el('input-custom-minutes');
+  if (!input) return;
+  const next = Math.max(1, Number(input.value || 45) - 5);
+  input.value = String(next);
+  syncCustomTimerPresets(next);
+});
+
+el('btn-timer-plus')?.addEventListener('click', () => {
+  const input = el('input-custom-minutes');
+  if (!input) return;
+  const next = Math.min(720, Number(input.value || 45) + 5);
+  input.value = String(next);
+  syncCustomTimerPresets(next);
+});
+
+el('timer-presets')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.timer-preset-pill');
+  if (!btn) return;
+  const mins = Number(btn.dataset.mins);
+  const input = el('input-custom-minutes');
+  if (input && Number.isFinite(mins)) {
+    input.value = String(mins);
+    syncCustomTimerPresets(mins);
+  }
+});
+
+el('input-custom-minutes')?.addEventListener('input', (e) => {
+  syncCustomTimerPresets(e.target.value);
+});
+
 el('form-custom-timer').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!customTimerTvId) return;

@@ -1403,6 +1403,91 @@ textarea:focus {
   background: #fef2f2;
 }
 
+.timer-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0 2px;
+}
+
+.timer-step-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.timer-step-btn:active {
+  transform: scale(0.95);
+}
+
+.timer-value-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+}
+
+.timer-value-input {
+  width: 84px;
+  border: none !important;
+  background: transparent !important;
+  text-align: center;
+  font-size: 40px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  padding: 0 !important;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.timer-value-input::-webkit-outer-spin-button,
+.timer-value-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.timer-unit {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.timer-presets {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.timer-preset-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.timer-preset-pill.active {
+  background: rgba(0, 128, 105, 0.12);
+  border-color: rgba(0, 128, 105, 0.35);
+  color: var(--wa-teal);
+}
+
 .btn-icon-more {
   width: 36px;
   height: 36px;

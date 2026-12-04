@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204s" />
+  <link rel="stylesheet" href="/styles.css?v=20261204v" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -614,14 +614,25 @@
   <div id="modal-custom-timer" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="custom-timer-title">Set Custom Time</h3>
+        <h3 id="custom-timer-title">Set Timer</h3>
         <button type="button" class="btn-close" data-close="modal-custom-timer">✕</button>
       </div>
       <form id="form-custom-timer" class="stack-form">
-        <label class="field">
-          <span>Minutes (1 - 720)</span>
-          <input id="input-custom-minutes" type="number" min="1" max="720" value="45" required />
-        </label>
+        <div class="timer-stepper">
+          <button type="button" id="btn-timer-minus" class="timer-step-btn" aria-label="Decrease 5 minutes">−</button>
+          <div class="timer-value-wrap">
+            <input id="input-custom-minutes" class="timer-value-input" type="number" inputmode="numeric" min="1" max="720" value="45" required />
+            <span class="timer-unit">min</span>
+          </div>
+          <button type="button" id="btn-timer-plus" class="timer-step-btn" aria-label="Increase 5 minutes">+</button>
+        </div>
+        <div id="timer-presets" class="timer-presets">
+          <button type="button" class="timer-preset-pill" data-mins="15">15m</button>
+          <button type="button" class="timer-preset-pill" data-mins="30">30m</button>
+          <button type="button" class="timer-preset-pill active" data-mins="45">45m</button>
+          <button type="button" class="timer-preset-pill" data-mins="60">1h</button>
+          <button type="button" class="timer-preset-pill" data-mins="120">2h</button>
+        </div>
         <div id="custom-timer-feedback" class="inline-feedback hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary btn-block">Start Timer</button>
       </form>
@@ -787,6 +798,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204u"></script>
+  <script type="module" src="/app.js?v=20261204v"></script>
 </body>
 </html>
