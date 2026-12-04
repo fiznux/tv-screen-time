@@ -151,7 +151,7 @@ function getLocalScheduleKey(nowMs, tzOffsetMinutes = 420, resetHour = 6) {
 
 function applyDailyResets(now = Date.now()) {
   const scheduled = db.prepare(`
-    SELECT id, daily_limit_minutes, daily_reset_hour, tz_offset_minutes, last_daily_reset_key
+    SELECT id, daily_limit_minutes, daily_reset_hour, tz_offset_minutes, last_daily_reset_key, is_online, is_awake
     FROM tvs
     WHERE daily_limit_minutes IS NOT NULL AND daily_limit_minutes > 0
   `).all();
@@ -160,15 +160,17 @@ function applyDailyResets(now = Date.now()) {
     const key = getLocalScheduleKey(now, row.tz_offset_minutes, row.daily_reset_hour);
     if (row.last_daily_reset_key !== key) {
       const secs = Math.round(row.daily_limit_minutes * 60);
+      const isActive = (Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0) && Boolean(row.is_awake);
       db.prepare(`
         UPDATE tvs
         SET is_locked = 0,
             is_paused = 0,
+            auto_paused = ?,
             remaining_seconds = ?,
             timer_ends_at = ?,
             last_daily_reset_key = ?
         WHERE id = ?
-      `).run(secs, now + secs * 1000, key, row.id);
+      `).run(isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, key, row.id);
       broadcastTvState(row.id);
     }
   }

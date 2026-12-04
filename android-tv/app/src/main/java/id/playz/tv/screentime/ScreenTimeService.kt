@@ -37,7 +37,22 @@ class ScreenTimeService : Service() {
     private val screenWakeReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (!isRunning) return
-            val state = store.loadState()
+            val action = intent?.action
+            var state = store.loadState()
+            if (action == Intent.ACTION_SCREEN_OFF) {
+                if (!state.isLocked && !state.isPaused && state.remainingSeconds > 0) {
+                    state = state.copy(autoPaused = true, timerEndsAt = 0L)
+                    store.saveState(state)
+                }
+            } else if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT) {
+                if (!state.isLocked && !state.isPaused && state.autoPaused && state.remainingSeconds > 0) {
+                    state = state.copy(
+                        autoPaused = false,
+                        timerEndsAt = System.currentTimeMillis() + state.remainingSeconds * 1000L
+                    )
+                    store.saveState(state)
+                }
+            }
             applyLockState(state)
             webSocket?.let { sendHeartbeat(it) }
         }
@@ -71,6 +86,10 @@ class ScreenTimeService : Service() {
                         }
                     } catch (_: SecurityException) {
                         store.clearPairing()
+                        mainHandler.post {
+                            overlay.hideLock()
+                            stopSelf()
+                        }
                     } catch (_: Exception) {
                     }
                 }

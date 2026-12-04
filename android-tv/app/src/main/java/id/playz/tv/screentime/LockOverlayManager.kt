@@ -20,7 +20,7 @@ class LockOverlayManager(private val context: Context) {
     fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
 
     fun showLock(tvName: String) {
-        if (isPinPromptActive) return
+        if (isPinPromptActive || isSleepBlackoutActive) return
         hideWarning()
         // 1. Show SYSTEM_ALERT_WINDOW overlay if granted (Play-Store-safe over Netflix/YouTube)
         if (canDrawOverlays() && overlayView == null) {
@@ -193,6 +193,7 @@ class LockOverlayManager(private val context: Context) {
     }
 
     fun showSleepBlackout(tvName: String) {
+        isSleepBlackoutActive = true
         hideWarning()
         if (canDrawOverlays()) {
             removeOverlayViewOnly()
@@ -218,10 +219,12 @@ class LockOverlayManager(private val context: Context) {
                     isFocusableInTouchMode = true
                     requestFocus()
                     setOnClickListener {
+                        isSleepBlackoutActive = false
                         removeOverlayViewOnly()
                         showLock(tvName)
                     }
                     setOnKeyListener { _, _, _ ->
+                        isSleepBlackoutActive = false
                         removeOverlayViewOnly()
                         showLock(tvName)
                         true
@@ -233,11 +236,13 @@ class LockOverlayManager(private val context: Context) {
             } catch (_: Exception) {
             }
         }
+        isSleepBlackoutActive = false
         showLock(tvName)
     }
 
     fun hideLock() {
         isPinPromptActive = false
+        isSleepBlackoutActive = false
         removeOverlayViewOnly()
         context.sendBroadcast(Intent(ACTION_UNLOCKED).setPackage(context.packageName))
     }
@@ -246,5 +251,7 @@ class LockOverlayManager(private val context: Context) {
         const val ACTION_UNLOCKED = "id.playz.tv.screentime.ACTION_UNLOCKED"
         @Volatile
         var isPinPromptActive = false
+        @Volatile
+        var isSleepBlackoutActive = false
     }
 }
