@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204g" />
+  <link rel="stylesheet" href="/styles.css?v=20261204i" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -195,8 +195,10 @@
         <img src="/icon.svg?v=20261203w" alt="" width="56" height="56" style="border-radius:14px;margin-bottom:10px;" />
         <h3>Add Your First Device</h3>
         <p class="muted">Open <strong>Screen Time Control</strong> on your TV or phone, then scan its QR code.</p>
-        <button id="btn-empty-add-tv" class="btn btn-primary">+ Add Device</button>
-        <button id="btn-empty-guide" type="button" class="btn btn-ghost btn-sm" style="margin-top:8px;">Setup Guide</button>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <button id="btn-empty-add-tv" class="btn btn-primary">+ Add Device</button>
+          <button id="btn-empty-guide" type="button" class="btn btn-ghost btn-sm">Setup Guide</button>
+        </div>
       </div>
     </main>
   </div>
