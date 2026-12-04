@@ -146,14 +146,27 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Display Over Other Apps")
             .setMessage(
-                "Screen Time Control requires 'Display over other apps' permission so it can show the full-screen lock screen over streaming apps (Netflix, YouTube, etc.) when your family timer expires."
+                "Android requires opening Settings to enable this lock overlay.\n\n" +
+                    "On the next screen:\n" +
+                    "1. Find \"Screen Time Control\" (green TV icon)\n" +
+                    "2. Turn \"Display over other apps\" ON\n" +
+                    "3. Press Back to return"
             )
-            .setPositiveButton("Continue to Settings") { _, _ ->
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
+            .setPositiveButton("Open Overlay List") { _, _ ->
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
                 )
-                startActivity(intent)
+            }
+            .setNeutralButton("Open App Info") { _, _ ->
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
             }
             .setNegativeButton("Cancel", null)
             .show()
