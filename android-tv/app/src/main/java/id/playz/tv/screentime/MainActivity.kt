@@ -300,23 +300,22 @@ class MainActivity : AppCompatActivity() {
                     "2. Turn \"Display over other apps\" ON\n" +
                     "3. Press Back to return"
             )
-            .setPositiveButton("Open Overlay List") { _, _ ->
+            .setPositiveButton("Open Settings") { _, _ ->
                 pendingPermissionCheck = "overlay"
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
+                val overlayIntent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
                 )
-            }
-            .setNeutralButton("Open App Info") { _, _ ->
-                pendingPermissionCheck = "overlay"
-                startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:$packageName")
+                try {
+                    startActivity(overlayIntent)
+                } catch (_: Exception) {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        )
                     )
-                )
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
