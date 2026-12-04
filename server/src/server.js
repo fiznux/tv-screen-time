@@ -904,7 +904,7 @@ app.get('/api/tv/pair/status', (req, res) => {
   });
 });
 
-app.post('/api/tv/request-time', (req, res) => {
+app.post('/api/tv/request-time', async (req, res) => {
   const tv = getTvByDeviceToken(req);
   if (!tv) return res.status(401).json({ error: 'Invalid device token' });
   if (!checkRateLimit(`req_time:${tv.id}`, 1, 60_000)) {
@@ -912,13 +912,84 @@ app.post('/api/tv/request-time', (req, res) => {
   }
   const now = Date.now();
   const minutes = Math.max(5, Math.min(30, Number(req.body?.minutes || 15)));
+  const approveToken = crypto.randomBytes(24).toString('hex');
   pendingTimeRequests.set(tv.id, {
     requestedMinutes: minutes,
     requestedAt: now,
-    expiresAt: now + 5 * 60_000
+    expiresAt: now + 5 * 60_000,
+    approveToken
   });
   broadcastTvState(tv.id);
+
+  // Send Apple-style email fallback to household parents (max once per 15 min per device)
+  if (checkRateLimit(`req_time_email:${tv.id}`, 1, 15 * 60_000)) {
+    const hh = db.prepare('SELECT name, slug FROM households WHERE id = ?').get(tv.household_id);
+    const members = db.prepare('SELECT DISTINCT email FROM household_members WHERE household_id = ? AND email IS NOT NULL').all(tv.household_id);
+    const recipients = members.map((m) => String(m.email || '').trim()).filter(Boolean);
+    if (recipients.length > 0 && hh) {
+      const approveUrl = `${PUBLIC_BASE_URL}/api/tv/time-request/approve?token=${encodeURIComponent(approveToken)}`;
+      const dashboardUrl = `${PUBLIC_BASE_URL}/${encodeURIComponent(hh.slug)}`;
+      const { subject, text, html } = buildTimeRequestEmail({
+        tvName: tv.name,
+        householdName: hh.name,
+        minutes,
+        approveUrl,
+        dashboardUrl
+      });
+      sendEmail({ to: recipients, subject, text, html }).catch(() => {});
+    }
+  }
+
   res.json({ ok: true, requestedMinutes: minutes });
+});
+
+app.get('/api/tv/time-request/approve', (req, res) => {
+  const token = String(req.query.token || '').trim();
+  if (!token) {
+    return res.status(400).send(renderEmailActionPage('Invalid Link', 'This approval link is missing or invalid.', `${PUBLIC_BASE_URL}/`, false));
+  }
+  const now = Date.now();
+  let matchedTvId = null;
+  let matchedReq = null;
+  for (const [tvId, reqInfo] of pendingTimeRequests.entries()) {
+    if (reqInfo.approveToken === token) {
+      matchedTvId = tvId;
+      matchedReq = reqInfo;
+      break;
+    }
+  }
+  if (!matchedTvId || !matchedReq || matchedReq.expiresAt <= now) {
+    if (matchedTvId) pendingTimeRequests.delete(matchedTvId);
+    return res.status(410).send(renderEmailActionPage('Link Expired', 'This request has expired or was already handled.', `${PUBLIC_BASE_URL}/`, false));
+  }
+
+  const row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(matchedTvId);
+  if (!row) {
+    pendingTimeRequests.delete(matchedTvId);
+    return res.status(404).send(renderEmailActionPage('Device Not Found', 'This device is no longer paired.', `${PUBLIC_BASE_URL}/`, false));
+  }
+
+  const hh = db.prepare('SELECT slug FROM households WHERE id = ?').get(row.household_id);
+  const dashboardUrl = hh ? `${PUBLIC_BASE_URL}/${encodeURIComponent(hh.slug)}` : `${PUBLIC_BASE_URL}/`;
+
+  pendingTimeRequests.delete(row.id);
+  const live = computeLiveTvState(row, now);
+  const extraSecs = Math.round(matchedReq.requestedMinutes * 60);
+  const nextRemaining = (live.isLocked ? 0 : live.remainingSeconds) + extraSecs;
+  const nextEndsAt = live.isPaused ? null : now + nextRemaining * 1000;
+  db.prepare(`
+    UPDATE tvs
+    SET is_locked = 0, remaining_seconds = ?, timer_ends_at = ?
+    WHERE id = ?
+  `).run(nextRemaining, nextEndsAt, row.id);
+  broadcastTvState(row.id);
+
+  return res.send(renderEmailActionPage(
+    `Added ${matchedReq.requestedMinutes} Minutes`,
+    `${row.name} is now unlocked for ${matchedReq.requestedMinutes} minutes.`,
+    dashboardUrl,
+    true
+  ));
 });
 
 app.get('/api/tv/poll', (req, res) => {
@@ -1011,28 +1082,28 @@ app.post('/api/tv/ack', (req, res) => {
 // ══════════════════════════════════════════════════════════════
 const CONTACT_FORWARD_EMAIL = process.env.CONTACT_FORWARD_EMAIL || 'hafid.setiawan@gmail.com';
 
-async function forwardContactEmail({ email, message, id, topic = 'support' }) {
+async function sendEmail({ to, subject, text, html, replyTo }) {
   if (process.env.NODE_ENV === 'test') return false;
-  const prefix = topic === 'data_deletion' ? '[tv.playz.id Data Deletion]' : '[tv.playz.id Support]';
-  const subject = `${prefix} Message from ${email}`;
-  const textBody = `New ${topic === 'data_deletion' ? 'data deletion' : 'support'} message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nTopic: ${topic}\nID: ${id}\n\nMessage:\n${message}\n`;
+  const recipients = Array.isArray(to) ? to : [to];
 
-  // Option 1: Resend HTTP API (Doppler RESEND_KEY or RESEND_API_KEY)
+  // Option 1: Resend HTTP API
   const resendKey = process.env.RESEND_KEY || process.env.RESEND_API_KEY;
   if (resendKey) {
+    const payload = {
+      from: process.env.RESEND_FROM || 'Screen Time Control <onboarding@resend.dev>',
+      to: recipients,
+      subject,
+      text
+    };
+    if (html) payload.html = html;
+    if (replyTo) payload.reply_to = replyTo;
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${resendKey}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        from: process.env.RESEND_FROM || 'Screen Time Control <onboarding@resend.dev>',
-        to: [CONTACT_FORWARD_EMAIL],
-        reply_to: email,
-        subject,
-        text: textBody
-      })
+      body: JSON.stringify(payload)
     });
     if (!r.ok) {
       const errText = await r.text().catch(() => '');
@@ -1052,16 +1123,109 @@ async function forwardContactEmail({ email, message, id, topic = 'support' }) {
       auth: { user: smtpUser, pass: smtpPass }
     });
     await transporter.sendMail({
-      from: process.env.SMTP_FROM || `"Screen Time Control Support" <${smtpUser}>`,
-      to: CONTACT_FORWARD_EMAIL,
-      replyTo: email,
+      from: process.env.SMTP_FROM || `"Screen Time Control" <${smtpUser}>`,
+      to: recipients.join(', '),
+      replyTo,
       subject,
-      text: textBody
+      text,
+      html
     });
     return true;
   }
 
   return false;
+}
+
+function escapeHtmlServer(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildTimeRequestEmail({ tvName, householdName, minutes, approveUrl, dashboardUrl }) {
+  const safeTv = escapeHtmlServer(tvName);
+  const safeHh = escapeHtmlServer(householdName);
+  const subject = `${tvName} is asking for ${minutes} more minutes`;
+  const text = `${tvName} (${householdName}) is asking for ${minutes} more minutes of screen time.\n\nAllow ${minutes} minutes: ${approveUrl}\nOpen dashboard: ${dashboardUrl}\n`;
+  const html = `<!doctype html>
+<html>
+<body style="margin:0;padding:0;background-color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f5f5f7;padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:460px;background-color:#ffffff;border-radius:20px;padding:36px 32px;box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+          <tr>
+            <td align="center" style="padding-bottom:18px;">
+              <div style="width:48px;height:48px;border-radius:14px;background-color:#e8f5f1;color:#008069;font-size:22px;line-height:48px;font-weight:700;">⏱</div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="font-size:22px;font-weight:700;letter-spacing:-0.02em;line-height:1.25;padding-bottom:8px;">
+              ${safeTv}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="font-size:15px;color:#6e6e73;line-height:1.5;padding-bottom:28px;">
+              Asking for <strong style="color:#1d1d1f;">${minutes} more minutes</strong> in ${safeHh}.
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding-bottom:18px;">
+              <a href="${approveUrl}" style="display:inline-block;background-color:#008069;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 28px;border-radius:999px;">
+                Allow ${minutes} Minutes
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding-bottom:6px;">
+              <a href="${dashboardUrl}" style="font-size:13px;color:#6e6e73;text-decoration:underline;">
+                Open Dashboard
+              </a>
+            </td>
+          </tr>
+        </table>
+        <div style="padding-top:18px;font-size:12px;color:#86868b;">
+          Screen Time Control • tv.playz.id
+        </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  return { subject, text, html };
+}
+
+function renderEmailActionPage(title, message, dashboardUrl, isSuccess) {
+  const safeTitle = escapeHtmlServer(title);
+  const safeMsg = escapeHtmlServer(message);
+  const badgeBg = isSuccess ? '#e8f5f1' : '#fef2f2';
+  const badgeColor = isSuccess ? '#008069' : '#dc2626';
+  const icon = isSuccess ? '✓' : '!';
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle} | Screen Time Control</title>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif;color:#1d1d1f;padding:24px;">
+  <div style="max-width:400px;width:100%;background:#ffffff;border-radius:22px;padding:36px 28px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,0.06);">
+    <div style="width:52px;height:52px;border-radius:16px;background:${badgeBg};color:${badgeColor};font-size:24px;font-weight:700;line-height:52px;margin:0 auto 16px;">${icon}</div>
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;letter-spacing:-0.02em;">${safeTitle}</h1>
+    <p style="margin:0 0 24px;font-size:15px;color:#6e6e73;line-height:1.5;">${safeMsg}</p>
+    <a href="${dashboardUrl}" style="display:inline-block;background:#008069;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 26px;border-radius:999px;">Open Dashboard</a>
+  </div>
+</body>
+</html>`;
+}
+
+async function forwardContactEmail({ email, message, id, topic = 'support' }) {
+  const prefix = topic === 'data_deletion' ? '[tv.playz.id Data Deletion]' : '[tv.playz.id Support]';
+  const subject = `${prefix} Message from ${email}`;
+  const textBody = `New ${topic === 'data_deletion' ? 'data deletion' : 'support'} message from Screen Time Control (tv.playz.id)\n\nFrom: ${email}\nTopic: ${topic}\nID: ${id}\n\nMessage:\n${message}\n`;
+  return sendEmail({ to: CONTACT_FORWARD_EMAIL, replyTo: email, subject, text: textBody });
 }
 
 app.post('/api/contact', async (req, res) => {

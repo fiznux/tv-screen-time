@@ -407,6 +407,39 @@ function svgIcon(name, size = 16) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
 }
 
+let swRegistration = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then((reg) => {
+    swRegistration = reg;
+  }).catch(() => {});
+}
+
+function notifyTimeRequest(tv) {
+  if (!tv?.pendingTimeRequest || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const title = tv.name || 'Screen Time Control';
+  const body = `Asking for ${Number(tv.pendingTimeRequest.requestedMinutes || 15)} more minutes`;
+  const opts = {
+    body,
+    icon: '/icon.svg?v=20261203w',
+    tag: `time-req-${tv.id}`,
+    data: { url: window.location.pathname }
+  };
+  if (swRegistration?.showNotification) {
+    swRegistration.showNotification(title, opts).catch(() => {});
+  } else {
+    try { new Notification(title, opts); } catch {}
+  }
+}
+
+function maybeRequestNotificationsOnce() {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+  try {
+    if (localStorage.getItem('tv_notif_prompted') === '1') return;
+    localStorage.setItem('tv_notif_prompted', '1');
+  } catch {}
+  Notification.requestPermission().catch(() => {});
+}
+
 let latestMembersCount = 1;
 
 function updatePartnerShareVisibility() {
@@ -550,10 +583,14 @@ async function connectHouseholdWs(slug) {
         tvs = msg.tvs || [];
         renderTvs();
       } else if (msg.type === 'tv_update' && msg.tv) {
+        const prev = tvs.find((t) => t.id === msg.tv.id);
+        const isNewReq = msg.tv.pendingTimeRequest &&
+          prev?.pendingTimeRequest?.requestedAt !== msg.tv.pendingTimeRequest.requestedAt;
         const idx = tvs.findIndex((t) => t.id === msg.tv.id);
         if (idx >= 0) tvs[idx] = msg.tv;
         else tvs.push(msg.tv);
         renderTvs();
+        if (isNewReq) notifyTimeRequest(msg.tv);
       } else if (msg.type === 'tv_screenshot' && msg.tvId) {
         if (msg.imageDataUrl) {
           cacheScreenshot(msg.tvId, msg.imageDataUrl, msg.capturedAt);
@@ -1344,6 +1381,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
     setAddDeviceModalMode('manual');
     await openHousehold(activeHousehold.slug);
     toast(`${name} paired!`);
+    maybeRequestNotificationsOnce();
   } catch (err) {
     if (fb) {
       fb.textContent = err.message || 'Failed to pair device';
