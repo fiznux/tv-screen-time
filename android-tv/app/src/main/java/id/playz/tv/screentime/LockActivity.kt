@@ -63,6 +63,18 @@ class LockActivity : AppCompatActivity() {
         } else {
             registerReceiver(unlockReceiver, filter)
         }
+
+        if (intent.getBooleanExtra("open_pin", false)) {
+            showPinUnlockDialog()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_pin", false)) {
+            showPinUnlockDialog()
+        }
     }
 
     private fun showPinUnlockDialog() {

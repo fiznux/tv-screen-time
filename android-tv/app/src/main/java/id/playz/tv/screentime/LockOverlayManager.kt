@@ -50,8 +50,17 @@ class LockOverlayManager(private val context: Context) {
                         View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
                         View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     )
-                view.isFocusableInTouchMode = true
-                view.requestFocus()
+                val pinBtn = view.findViewById<android.widget.Button>(R.id.btnOverlayPinUnlock)
+                pinBtn?.setOnClickListener {
+                    removeOverlayViewOnly()
+                    bringLockActivityToFront(tvName, openPin = true)
+                }
+                if (pinBtn != null) {
+                    pinBtn.requestFocus()
+                } else {
+                    view.isFocusableInTouchMode = true
+                    view.requestFocus()
+                }
                 view.setOnKeyListener { _, keyCode, _ ->
                     when (keyCode) {
                         KeyEvent.KEYCODE_BACK,
@@ -77,7 +86,17 @@ class LockOverlayManager(private val context: Context) {
         bringLockActivityToFront(tvName)
     }
 
-    fun bringLockActivityToFront(tvName: String) {
+    private fun removeOverlayViewOnly() {
+        overlayView?.let { view ->
+            try {
+                wm.removeView(view)
+            } catch (_: Exception) {
+            }
+            overlayView = null
+        }
+    }
+
+    fun bringLockActivityToFront(tvName: String, openPin: Boolean = false) {
         val intent = Intent(context, LockActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -85,6 +104,7 @@ class LockOverlayManager(private val context: Context) {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
             putExtra("tv_name", tvName)
+            putExtra("open_pin", openPin)
         }
         try {
             context.startActivity(intent)
@@ -155,13 +175,7 @@ class LockOverlayManager(private val context: Context) {
     }
 
     fun hideLock() {
-        overlayView?.let { view ->
-            try {
-                wm.removeView(view)
-            } catch (_: Exception) {
-            }
-            overlayView = null
-        }
+        removeOverlayViewOnly()
         context.sendBroadcast(Intent(ACTION_UNLOCKED).setPackage(context.packageName))
     }
 
