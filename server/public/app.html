@@ -366,19 +366,22 @@
   <div id="modal-add-tv" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Pair a New Device</h3>
+        <h3 id="modal-add-tv-title">Pair a New Device</h3>
         <button type="button" class="btn-close" data-close="modal-add-tv">✕</button>
       </div>
       <form id="form-add-tv" class="stack-form">
-        <label class="field">
-          <span>6-Digit Pairing Code (shown on device)</span>
-          <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input code-input-hero" />
-        </label>
-        <div class="or-divider"><span>Or</span></div>
-        <button type="button" id="btn-scan-qr" class="btn btn-ghost btn-scan-qr-full" title="Scan QR Code">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><path d="M14 14h3v3"/></svg>
-          <span>Scan QR Code on Device</span>
-        </button>
+        <div id="pair-qr-badge" class="inline-feedback is-success hidden"></div>
+        <div id="pair-manual-section" class="stack-form">
+          <label class="field">
+            <span>6-Digit Pairing Code (shown on device)</span>
+            <input id="input-pair-code" type="text" inputmode="numeric" placeholder="482-915" maxlength="7" required class="code-input code-input-hero" />
+          </label>
+          <div class="or-divider"><span>Or</span></div>
+          <button type="button" id="btn-scan-qr" class="btn btn-ghost btn-scan-qr-full" title="Scan QR Code">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><path d="M14 14h3v3"/></svg>
+            <span>Scan QR Code on Device</span>
+          </button>
+        </div>
         <label class="field">
           <span>Device Name</span>
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />

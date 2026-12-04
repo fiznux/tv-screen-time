@@ -187,6 +187,32 @@ function savePendingPairFromRoute() {
   }
 }
 
+function setAddDeviceModalMode(mode, formattedCode = '', deviceType = 'tv') {
+  const isQr = mode === 'qr';
+  el('pair-manual-section')?.classList.toggle('hidden', isQr);
+  el('btn-add-modal-guide')?.classList.toggle('hidden', isQr);
+  const qrBadge = el('pair-qr-badge');
+  if (qrBadge) {
+    if (isQr && formattedCode) {
+      qrBadge.textContent = `✓ QR Code Ready (${formattedCode})`;
+      qrBadge.className = 'inline-feedback is-success';
+    } else {
+      qrBadge.textContent = '';
+      qrBadge.className = 'inline-feedback is-success hidden';
+    }
+  }
+  const title = el('modal-add-tv-title');
+  if (title) title.textContent = isQr ? 'Confirm Device' : 'Pair a New Device';
+  const submitBtn = el('btn-pair-submit');
+  if (submitBtn) submitBtn.textContent = isQr ? 'Confirm & Pair' : 'Pair Device';
+  if (isQr) {
+    const nameInput = el('input-tv-name');
+    if (nameInput && !nameInput.value.trim()) {
+      nameInput.value = deviceType === 'phone' ? "Kid's Phone" : 'Living Room TV';
+    }
+  }
+}
+
 function openPendingPairModalIfPresent() {
   const route = parseRoute();
   let pairCode = route.pairCode;
@@ -202,10 +228,12 @@ function openPendingPairModalIfPresent() {
     sessionStorage.removeItem('tv_pending_pair_code');
     sessionStorage.removeItem('tv_pending_pair_type');
   } catch {}
-  el('input-pair-code').value = formatPairCode(pairCode);
+  const formatted = formatPairCode(pairCode);
+  el('input-pair-code').value = formatted;
   if (pairType === 'phone' || pairType === 'tv') {
     setSelectedDeviceType(pairType);
   }
+  setAddDeviceModalMode('qr', formatted, pairType === 'phone' ? 'phone' : 'tv');
   el('modal-add-tv').classList.remove('hidden');
 }
 
@@ -727,10 +755,12 @@ el('form-join-invite')?.addEventListener('submit', async (e) => {
 
 el('btn-open-add-tv').addEventListener('click', () => {
   trackEvent('pair_modal_opened', { source: 'header' });
+  setAddDeviceModalMode('manual');
   el('modal-add-tv').classList.remove('hidden');
 });
 el('btn-empty-add-tv').addEventListener('click', () => {
   trackEvent('pair_modal_opened', { source: 'empty_state' });
+  setAddDeviceModalMode('manual');
   el('modal-add-tv').classList.remove('hidden');
 });
 el('btn-open-setup-guide')?.addEventListener('click', () => {
@@ -745,6 +775,7 @@ el('btn-add-modal-guide')?.addEventListener('click', () => {
 el('btn-setup-to-add')?.addEventListener('click', () => {
   el('modal-setup-guide').classList.add('hidden');
   trackEvent('pair_modal_opened', { source: 'setup_guide' });
+  setAddDeviceModalMode('manual');
   el('modal-add-tv').classList.remove('hidden');
 });
 document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
@@ -929,11 +960,13 @@ function handleScannedQrText(raw) {
 
   if (code.length !== 6) return false;
 
-  el('input-pair-code').value = formatPairCode(code);
+  const formatted = formatPairCode(code);
+  el('input-pair-code').value = formatted;
   if (type) {
     setSelectedDeviceType(type);
   }
   stopQrScanner();
+  setAddDeviceModalMode('qr', formatted, type || 'tv');
   el('input-tv-name')?.focus();
   trackEvent('qr_scanner_detected', { device_type: type || 'unknown' });
   toast(`QR scanned (${code.slice(0, 3)}-${code.slice(3)})!`);
@@ -1029,6 +1062,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
     resetPairFeedback();
     el('input-pair-code').value = '';
     el('input-tv-name').value = '';
+    setAddDeviceModalMode('manual');
     await openHousehold(activeHousehold.slug);
     toast(`${name} paired!`);
   } catch (err) {
