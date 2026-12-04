@@ -23,7 +23,7 @@
         android:paddingEnd="16dp"
         android:paddingBottom="6dp"
         android:text="SCREEN TIME LOCKED"
-        android:textColor="#008069"
+        android:textColor="#60A5FA"
         android:textSize="12sp"
         android:textStyle="bold" />
 

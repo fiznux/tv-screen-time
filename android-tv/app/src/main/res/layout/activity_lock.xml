@@ -23,7 +23,7 @@
         android:paddingEnd="16dp"
         android:paddingBottom="6dp"
         android:text="SCREEN TIME LOCKED"
-        android:textColor="#008069"
+        android:textColor="#60A5FA"
         android:textSize="12sp"
         android:textStyle="bold" />
 
@@ -53,7 +53,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
         android:text="tv.playz.id"
-        android:textColor="#25D366"
+        android:textColor="#38BDF8"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -68,7 +68,7 @@
         android:paddingEnd="20dp"
         android:text="Parent PIN Unlock (Offline)"
         android:textAllCaps="false"
-        android:textColor="#111B21"
+        android:textColor="#E2E8F0"
         android:textSize="13sp"
         android:textStyle="bold" />
 </LinearLayout>

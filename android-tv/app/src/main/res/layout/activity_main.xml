@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FCF5EB"
+    android:background="#0B0F17"
     android:fillViewport="true">
 
     <LinearLayout
@@ -45,7 +45,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Screen Time Control"
-                        android:textColor="#111B21"
+                        android:textColor="#F8FAFC"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -55,7 +55,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="tv.playz.id"
-                        android:textColor="#54656F"
+                        android:textColor="#94A3B8"
                         android:textSize="13sp" />
                 </LinearLayout>
 
@@ -69,7 +69,7 @@
                     android:paddingEnd="12dp"
                     android:paddingBottom="6dp"
                     android:text="CLIENT APP"
-                    android:textColor="#008069"
+                    android:textColor="#60A5FA"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -94,7 +94,7 @@
                     android:paddingEnd="12dp"
                     android:paddingBottom="4dp"
                     android:text="READY TO PAIR"
-                    android:textColor="#008069"
+                    android:textColor="#60A5FA"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -104,7 +104,7 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center"
                     android:text="Open tv.playz.id on your phone, tap + Add Device, and scan or enter:"
-                    android:textColor="#54656F"
+                    android:textColor="#94A3B8"
                     android:textSize="15sp" />
 
                 <TextView
@@ -115,7 +115,7 @@
                     android:fontFamily="monospace"
                     android:letterSpacing="0.12"
                     android:text="--- ---"
-                    android:textColor="#008069"
+                    android:textColor="#60A5FA"
                     android:textSize="44sp"
                     android:textStyle="bold" />
 
@@ -146,7 +146,7 @@
                     android:paddingEnd="22dp"
                     android:text="↻  Refresh Code"
                     android:textAllCaps="false"
-                    android:textColor="#111B21"
+                    android:textColor="#F8FAFC"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -173,7 +173,7 @@
                     android:paddingEnd="12dp"
                     android:paddingBottom="5dp"
                     android:text="Connected to tv.playz.id"
-                    android:textColor="#008069"
+                    android:textColor="#60A5FA"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -183,7 +183,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Living Room TV"
-                    android:textColor="#111B21"
+                    android:textColor="#F8FAFC"
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
@@ -201,7 +201,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
                         android:text="FREE (No active timer)"
-                        android:textColor="#008069"
+                        android:textColor="#60A5FA"
                         android:textSize="22sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -212,7 +212,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:text="Offline PIN: Waiting for sync"
-                    android:textColor="#54656F"
+                    android:textColor="#94A3B8"
                     android:textSize="12sp" />
 
                 <Button
@@ -226,7 +226,7 @@
                     android:paddingEnd="20dp"
                     android:text="Sync Now"
                     android:textAllCaps="false"
-                    android:textColor="#111B21"
+                    android:textColor="#F8FAFC"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -245,7 +245,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Client App Permissions"
-                    android:textColor="#111B21"
+                    android:textColor="#F8FAFC"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
@@ -256,7 +256,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
                     android:text="Prominent Disclosure: Screen Time Control uses Display Over Other Apps (and optional Accessibility Lock Guard on supported builds) solely to show the full-screen lock screen over streaming apps like YouTube, TikTok, and Netflix when your family timer expires. No personal data or screen content is collected."
-                    android:textColor="#54656F"
+                    android:textColor="#94A3B8"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -286,7 +286,7 @@
                         android:focusable="true"
                         android:text="Enable Live Screenshot Preview"
                         android:textAllCaps="false"
-                        android:textColor="#111B21"
+                        android:textColor="#F8FAFC"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -299,7 +299,7 @@
                         android:focusable="true"
                         android:text="Enable Lock Guard (Accessibility)"
                         android:textAllCaps="false"
-                        android:textColor="#111B21"
+                        android:textColor="#F8FAFC"
                         android:textSize="14sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
