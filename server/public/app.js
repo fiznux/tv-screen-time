@@ -176,7 +176,41 @@ async function handleInviteIfPresent() {
   }
 }
 
+function savePendingPairFromRoute() {
+  const { pairCode, pairType } = parseRoute();
+  if (pairCode) {
+    try {
+      sessionStorage.setItem('tv_pending_pair_code', pairCode);
+      if (pairType) sessionStorage.setItem('tv_pending_pair_type', pairType);
+      else sessionStorage.removeItem('tv_pending_pair_type');
+    } catch {}
+  }
+}
+
+function openPendingPairModalIfPresent() {
+  const route = parseRoute();
+  let pairCode = route.pairCode;
+  let pairType = route.pairType;
+  if (!pairCode) {
+    try {
+      pairCode = sessionStorage.getItem('tv_pending_pair_code');
+      pairType = sessionStorage.getItem('tv_pending_pair_type');
+    } catch {}
+  }
+  if (!pairCode) return;
+  try {
+    sessionStorage.removeItem('tv_pending_pair_code');
+    sessionStorage.removeItem('tv_pending_pair_type');
+  } catch {}
+  el('input-pair-code').value = formatPairCode(pairCode);
+  if (pairType === 'phone' || pairType === 'tv') {
+    setSelectedDeviceType(pairType);
+  }
+  el('modal-add-tv').classList.remove('hidden');
+}
+
 async function loadBootstrap() {
+  savePendingPairFromRoute();
   const joinedSlug = await handleInviteIfPresent();
   const me = await api('/api/me');
   households = me.households || [];
@@ -198,18 +232,12 @@ async function loadBootstrap() {
   el('btn-members')?.classList.remove('hidden');
   el('btn-upgrade-plan')?.classList.remove('hidden');
 
-  const { slug, pairCode, pairType } = parseRoute();
+  const { slug } = parseRoute();
   const preferredSlug = joinedSlug || slug;
   const target = households.find((h) => h.slug === preferredSlug) || households[0];
   await openHousehold(target.slug);
 
-  if (pairCode) {
-    el('input-pair-code').value = formatPairCode(pairCode);
-    if (pairType === 'phone' || pairType === 'tv') {
-      setSelectedDeviceType(pairType);
-    }
-    el('modal-add-tv').classList.remove('hidden');
-  }
+  openPendingPairModalIfPresent();
 }
 
 function updateProfileUI(user, role) {
@@ -640,6 +668,7 @@ el('form-create-household').addEventListener('submit', async (e) => {
     trackEvent('household_created', { source: households.length === 1 ? 'onboarding' : 'modal' });
     await openHousehold(created.slug);
     toast('Household created!');
+    openPendingPairModalIfPresent();
   } catch (err) {
     setFeedback('create-hh-feedback', err.message || 'Failed to create household', 'error');
   }
