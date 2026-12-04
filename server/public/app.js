@@ -401,6 +401,7 @@ function svgIcon(name, size = 16) {
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
+  const emptyHelp = el('tv-empty-help');
   const actions = el('dash-actions');
 
   if (tvs.length === 0) {
@@ -408,12 +409,14 @@ function renderTvs() {
     actions?.classList.add('hidden');
     grid.innerHTML = '';
     empty.classList.remove('hidden');
+    emptyHelp?.classList.remove('hidden');
     return;
   }
 
   el('dash-hh-meta').textContent = `${tvs.length} device${tvs.length === 1 ? '' : 's'} paired • Live sync`;
   actions?.classList.remove('hidden');
   empty.classList.add('hidden');
+  emptyHelp?.classList.add('hidden');
   grid.innerHTML = tvs.map((tv) => {
     const isPhone = tv.deviceType === 'phone';
     const rem = getLiveRemaining(tv);

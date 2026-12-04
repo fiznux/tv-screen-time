@@ -1428,17 +1428,23 @@ textarea:focus {
 .link-muted {
   background: none;
   border: none;
-  padding: 4px 8px;
+  padding: 6px 10px;
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .link-muted:hover {
   color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.empty-help {
+  text-align: center;
+  margin-top: 16px;
 }
 
 .pair-qr-hero {
