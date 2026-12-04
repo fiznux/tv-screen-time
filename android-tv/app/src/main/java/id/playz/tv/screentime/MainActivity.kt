@@ -238,14 +238,38 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAccessibilityDisclosureAndRequest() {
+        val a11yIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        val resolvedPkg = a11yIntent.resolveActivity(packageManager)?.packageName ?: ""
+        val isTvStub = resolvedPkg.isEmpty() || resolvedPkg.contains("frameworkpackagestubs", ignoreCase = true)
+
+        val msg = if (isTvStub) {
+            "Screen Time Control Lock Guard uses AccessibilityService solely to keep the lock screen active when someone presses Home while locked.\n\n" +
+                "On this TV:\n" +
+                "1. Tap \"Open TV Settings\"\n" +
+                "2. Go to Device Preferences → Accessibility\n" +
+                "3. Turn \"Screen Time Control\" ON, then press Back"
+        } else {
+            "Screen Time Control Lock Guard uses Android AccessibilityService solely to detect when a user exits the lock screen (e.g. pressing Home) while the TV is locked and immediately bring the lock screen back. No personal data or screen content is read or transmitted."
+        }
+
         AlertDialog.Builder(this)
             .setTitle("Optional Accessibility Lock Guard")
-            .setMessage(
-                "Screen Time Control Lock Guard uses Android AccessibilityService solely to detect when a user exits the lock screen (e.g. pressing Home) while the TV is locked and immediately bring the lock screen back. No personal data or screen content is read or transmitted."
-            )
-            .setPositiveButton("Open Accessibility Settings") { _, _ ->
+            .setMessage(msg)
+            .setPositiveButton(if (isTvStub) "Open TV Settings" else "Open Accessibility Settings") { _, _ ->
                 pendingPermissionCheck = "accessibility"
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                try {
+                    if (isTvStub) {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    } else {
+                        startActivity(a11yIntent)
+                    }
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Open Settings → Device Preferences → Accessibility", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
