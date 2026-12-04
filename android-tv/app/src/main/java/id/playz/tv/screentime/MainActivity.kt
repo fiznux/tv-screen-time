@@ -69,9 +69,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnA11y = findViewById<Button>(R.id.btnAccessibilityPermission)
-        if (BuildConfig.ENABLE_ACCESSIBILITY_SERVICE) {
+        if (BuildConfig.ENABLE_ACCESSIBILITY_SERVICE && (!isTvAccessibilityStub() || isAccessibilityGuardEnabled())) {
             btnA11y.visibility = View.VISIBLE
             btnA11y.setOnClickListener { showAccessibilityDisclosureAndRequest() }
+        } else {
+            btnA11y.visibility = View.GONE
         }
 
         val filter = IntentFilter(ScreenTimeService.ACTION_STATE_UPDATE)
@@ -98,6 +100,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshPermissionButtons()
         verifyPendingPermissionCheck()
+    }
+
+    private fun isTvAccessibilityStub(): Boolean {
+        val resolvedPkg = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .resolveActivity(packageManager)?.packageName ?: ""
+        return resolvedPkg.isEmpty() || resolvedPkg.contains("frameworkpackagestubs", ignoreCase = true)
     }
 
     private fun isAccessibilityGuardEnabled(): Boolean {
