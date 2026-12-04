@@ -6,6 +6,7 @@ data/
 *.db-shm
 *.log
 app.tar.gz
+proxy/upstream.inc
 
 # Android TV
 android-tv/.gradle/

@@ -1980,12 +1980,39 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
 
 let activeScheduleTvId = null;
 
+function syncScheduleToggleUI() {
+  const enabled = Boolean(el('toggle-schedule-enabled')?.checked);
+  const mins = Number(el('input-schedule-minutes')?.value || 60);
+  const statusEl = el('schedule-toggle-status');
+  const fieldsEl = el('schedule-fields');
+  const minsInput = el('input-schedule-minutes');
+  const resetSelect = el('input-schedule-reset-hour');
+  const submitBtn = el('btn-save-schedule');
+
+  if (statusEl) {
+    statusEl.textContent = enabled ? `Active · ${mins} min/day` : 'Off · Manual timers only';
+  }
+  fieldsEl?.classList.toggle('is-disabled', !enabled);
+  if (minsInput) minsInput.disabled = !enabled;
+  if (resetSelect) resetSelect.disabled = !enabled;
+  if (submitBtn) {
+    submitBtn.textContent = enabled ? 'Save Daily Schedule' : 'Turn Off Daily Schedule';
+  }
+}
+
+el('toggle-schedule-enabled')?.addEventListener('change', syncScheduleToggleUI);
+el('input-schedule-minutes')?.addEventListener('input', syncScheduleToggleUI);
+
 function openScheduleModal(tvId) {
   activeScheduleTvId = tvId;
   const tv = tvs.find((t) => t.id === tvId);
+  const isEnabled = Boolean(tv?.dailyLimitMinutes && Number(tv.dailyLimitMinutes) > 0);
   el('schedule-modal-title').textContent = `Daily Schedule — ${tv?.name || 'Device'}`;
+  if (el('toggle-schedule-enabled')) el('toggle-schedule-enabled').checked = isEnabled;
   el('input-schedule-minutes').value = tv?.dailyLimitMinutes || 60;
   el('input-schedule-reset-hour').value = String(tv?.dailyResetHour ?? 6);
+  setFeedback('schedule-feedback', '');
+  syncScheduleToggleUI();
   el('modal-schedule').classList.remove('hidden');
 }
 
@@ -1993,45 +2020,36 @@ el('form-schedule')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!activeScheduleTvId) return;
   setFeedback('schedule-feedback', '');
+  const enabled = Boolean(el('toggle-schedule-enabled')?.checked);
   try {
-    const dailyLimitMinutes = Number(el('input-schedule-minutes').value || 60);
-    const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
-    const tzOffsetMinutes = -new Date().getTimezoneOffset();
-    const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'schedule', dailyLimitMinutes, resetHour, tzOffsetMinutes })
-    });
-    const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
-    if (idx >= 0) tvs[idx] = res.tv;
-    trackEvent('tv_control_action', { control_action: 'schedule_saved', minutes: dailyLimitMinutes });
-    setFeedback('schedule-feedback', `✓ Daily schedule saved (${dailyLimitMinutes}m/day)!`, 'success');
+    if (enabled) {
+      const dailyLimitMinutes = Number(el('input-schedule-minutes').value || 60);
+      const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
+      const tzOffsetMinutes = -new Date().getTimezoneOffset();
+      const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'schedule', dailyLimitMinutes, resetHour, tzOffsetMinutes })
+      });
+      const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
+      if (idx >= 0) tvs[idx] = res.tv;
+      trackEvent('tv_control_action', { control_action: 'schedule_saved', minutes: dailyLimitMinutes });
+      setFeedback('schedule-feedback', `✓ Daily schedule saved (${dailyLimitMinutes}m/day)!`, 'success');
+    } else {
+      const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'schedule', dailyLimitMinutes: null })
+      });
+      const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
+      if (idx >= 0) tvs[idx] = res.tv;
+      trackEvent('tv_control_action', { control_action: 'schedule_disabled' });
+      setFeedback('schedule-feedback', '✓ Daily schedule turned off.', 'success');
+    }
     await new Promise((r) => setTimeout(r, 400));
     el('modal-schedule').classList.add('hidden');
     setFeedback('schedule-feedback', '');
     renderTvs();
   } catch (err) {
-    setFeedback('schedule-feedback', err.message || 'Failed to save schedule', 'error');
-  }
-});
-
-el('btn-disable-schedule')?.addEventListener('click', async () => {
-  if (!activeScheduleTvId) return;
-  setFeedback('schedule-feedback', '');
-  try {
-    const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'schedule', dailyLimitMinutes: null })
-    });
-    const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
-    if (idx >= 0) tvs[idx] = res.tv;
-    trackEvent('tv_control_action', { control_action: 'schedule_disabled' });
-    setFeedback('schedule-feedback', '✓ Daily schedule turned off.', 'success');
-    await new Promise((r) => setTimeout(r, 400));
-    el('modal-schedule').classList.add('hidden');
-    setFeedback('schedule-feedback', '');
-    renderTvs();
-  } catch (err) {
-    setFeedback('schedule-feedback', err.message || 'Failed to turn off schedule', 'error');
+    setFeedback('schedule-feedback', err.message || 'Failed to update schedule', 'error');
   }
 });
 

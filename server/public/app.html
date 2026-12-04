@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204ab" />
+  <link rel="stylesheet" href="/styles.css?v=20261204ac" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -651,25 +651,38 @@
         <button type="button" class="btn-close" data-close="modal-schedule">✕</button>
       </div>
       <form id="form-schedule" class="stack-form">
-        <label class="field">
-          <span>Daily Allowance (minutes per day)</span>
-          <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" required />
+        <label class="switch-row" for="toggle-schedule-enabled">
+          <div>
+            <span class="switch-row-title">Daily Schedule</span>
+            <span id="schedule-toggle-status" class="switch-row-sub">Off · Manual timers only</span>
+          </div>
+          <span class="ios-switch">
+            <input id="toggle-schedule-enabled" type="checkbox" role="switch" />
+            <span class="ios-switch-track" aria-hidden="true"></span>
+          </span>
         </label>
-        <label class="field">
-          <span>Auto-Unlock &amp; Reset Time (Daily)</span>
-          <select id="input-schedule-reset-hour" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
-            <option value="0">00:00 (Midnight)</option>
-            <option value="5">05:00 AM</option>
-            <option value="6" selected>06:00 AM</option>
-            <option value="7">07:00 AM</option>
-            <option value="8">08:00 AM</option>
-            <option value="12">12:00 PM</option>
-            <option value="15">03:00 PM</option>
-          </select>
-        </label>
+
+        <div id="schedule-fields" class="schedule-fields" style="display:flex;flex-direction:column;gap:12px;">
+          <label class="field">
+            <span>Daily Allowance (minutes per day)</span>
+            <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" required />
+          </label>
+          <label class="field">
+            <span>Auto-Unlock &amp; Reset Time (Daily)</span>
+            <select id="input-schedule-reset-hour" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
+              <option value="0">00:00 (Midnight)</option>
+              <option value="5">05:00 AM</option>
+              <option value="6" selected>06:00 AM</option>
+              <option value="7">07:00 AM</option>
+              <option value="8">08:00 AM</option>
+              <option value="12">12:00 PM</option>
+              <option value="15">03:00 PM</option>
+            </select>
+          </label>
+        </div>
+
         <div id="schedule-feedback" class="inline-feedback hidden" role="alert"></div>
-        <button type="submit" class="btn btn-primary btn-block">Save Daily Schedule</button>
-        <button type="button" id="btn-disable-schedule" class="btn btn-ghost btn-block">Turn Off Daily Schedule</button>
+        <button type="submit" id="btn-save-schedule" class="btn btn-primary btn-block">Save Daily Schedule</button>
       </form>
     </div>
   </div>
@@ -813,6 +826,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204ad"></script>
+  <script type="module" src="/app.js?v=20261204ae"></script>
 </body>
 </html>

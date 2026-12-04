@@ -1903,6 +1903,21 @@ if (process.env.NODE_ENV !== 'test') {
   server.listen(PORT, () => {
     console.log(`[tv-screen-time] Listening on :${PORT}`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`[tv-screen-time] Received ${signal}, shutting down gracefully...`);
+    server.close(() => {
+      try { db.close(); } catch {}
+      process.exit(0);
+    });
+    setTimeout(() => {
+      try { db.close(); } catch {}
+      process.exit(0);
+    }, 5000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 export { app, server };
