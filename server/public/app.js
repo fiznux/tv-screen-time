@@ -1979,6 +1979,74 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
 });
 
 let activeScheduleTvId = null;
+let scheduleWheelBuilt = false;
+let scheduleWheelScrollTimer = null;
+
+function formatResetHour(hour) {
+  const h = ((Number(hour) % 24) + 24) % 24;
+  const suffix = h < 12 ? 'AM' : 'PM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(h12).padStart(2, '0')}:00 ${suffix}`;
+}
+
+function buildResetHourWheel() {
+  const wheel = el('schedule-reset-wheel');
+  if (!wheel || scheduleWheelBuilt) return;
+  scheduleWheelBuilt = true;
+  wheel.innerHTML = Array.from({ length: 24 }, (_, h) => `
+    <button type="button" class="ios-wheel-item" role="option" data-reset-hour="${h}" aria-selected="false">
+      ${formatResetHour(h)}
+    </button>
+  `).join('');
+
+  wheel.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-reset-hour]');
+    if (!item) return;
+    setResetHour(Number(item.dataset.resetHour), 'smooth');
+  });
+
+  wheel.addEventListener('scroll', () => {
+    clearTimeout(scheduleWheelScrollTimer);
+    scheduleWheelScrollTimer = setTimeout(() => {
+      const hour = Math.max(0, Math.min(23, Math.round(wheel.scrollTop / 44)));
+      applyResetHourSelection(hour);
+    }, 60);
+  }, { passive: true });
+}
+
+function applyResetHourSelection(hour) {
+  const h = Math.max(0, Math.min(23, Math.round(Number(hour) || 0)));
+  if (el('input-schedule-reset-hour')) el('input-schedule-reset-hour').value = String(h);
+  if (el('schedule-reset-pill')) el('schedule-reset-pill').textContent = formatResetHour(h);
+  el('schedule-reset-wheel')?.querySelectorAll('.ios-wheel-item').forEach((item) => {
+    const selected = Number(item.dataset.resetHour) === h;
+    item.classList.toggle('is-selected', selected);
+    item.setAttribute('aria-selected', selected ? 'true' : 'false');
+  });
+}
+
+function setResetHour(hour, behavior = 'auto') {
+  buildResetHourWheel();
+  const h = Math.max(0, Math.min(23, Math.round(Number(hour) || 0)));
+  applyResetHourSelection(h);
+  const wheel = el('schedule-reset-wheel');
+  if (wheel) {
+    wheel.scrollTo({ top: h * 44, behavior });
+  }
+}
+
+el('btn-schedule-reset-trigger')?.addEventListener('click', () => {
+  const wrap = el('schedule-reset-wheel-wrap');
+  const btn = el('btn-schedule-reset-trigger');
+  if (!wrap || !btn) return;
+  const opening = wrap.classList.contains('hidden');
+  wrap.classList.toggle('hidden', !opening);
+  btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  if (opening) {
+    const currentHour = Number(el('input-schedule-reset-hour')?.value ?? 6);
+    setResetHour(currentHour, 'auto');
+  }
+});
 
 function syncScheduleToggleUI() {
   const enabled = Boolean(el('toggle-schedule-enabled')?.checked);
@@ -1986,7 +2054,6 @@ function syncScheduleToggleUI() {
   const statusEl = el('schedule-toggle-status');
   const fieldsEl = el('schedule-fields');
   const minsInput = el('input-schedule-minutes');
-  const resetSelect = el('input-schedule-reset-hour');
   const submitBtn = el('btn-save-schedule');
 
   if (statusEl) {
@@ -1994,7 +2061,10 @@ function syncScheduleToggleUI() {
   }
   fieldsEl?.classList.toggle('is-disabled', !enabled);
   if (minsInput) minsInput.disabled = !enabled;
-  if (resetSelect) resetSelect.disabled = !enabled;
+  if (!enabled) {
+    el('schedule-reset-wheel-wrap')?.classList.add('hidden');
+    el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
+  }
   if (submitBtn) {
     submitBtn.textContent = enabled ? 'Save Daily Schedule' : 'Turn Off Daily Schedule';
   }
@@ -2010,7 +2080,9 @@ function openScheduleModal(tvId) {
   el('schedule-modal-title').textContent = `Daily Schedule — ${tv?.name || 'Device'}`;
   if (el('toggle-schedule-enabled')) el('toggle-schedule-enabled').checked = isEnabled;
   el('input-schedule-minutes').value = tv?.dailyLimitMinutes || 60;
-  el('input-schedule-reset-hour').value = String(tv?.dailyResetHour ?? 6);
+  el('schedule-reset-wheel-wrap')?.classList.add('hidden');
+  el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
+  setResetHour(tv?.dailyResetHour ?? 6, 'auto');
   setFeedback('schedule-feedback', '');
   syncScheduleToggleUI();
   el('modal-schedule').classList.remove('hidden');

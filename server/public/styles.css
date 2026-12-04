@@ -1241,6 +1241,107 @@ textarea:focus {
   pointer-events: none;
 }
 
+.ios-time-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ios-time-trigger:hover {
+  background: #ebedf0;
+}
+
+.ios-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(17, 27, 33, 0.07);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ios-time-trigger[aria-expanded="true"] .ios-time-pill {
+  background: rgba(0, 128, 105, 0.14);
+  color: var(--primary);
+}
+
+.ios-wheel-wrap {
+  position: relative;
+  height: 132px;
+  margin-top: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.ios-wheel-highlight {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(17, 27, 33, 0.08);
+  pointer-events: none;
+}
+
+.ios-wheel-scroll {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  padding: 44px 0;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+}
+
+.ios-wheel-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.ios-wheel-item {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: color 0.12s ease, font-weight 0.12s ease, transform 0.12s ease;
+}
+
+.ios-wheel-item.is-selected {
+  color: var(--text);
+  font-weight: 700;
+  transform: scale(1.04);
+}
+
 .hh-option-title {
   font-size: 15px;
   font-weight: 700;

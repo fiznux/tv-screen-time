@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204ac" />
+  <link rel="stylesheet" href="/styles.css?v=20261204ad" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -667,18 +667,21 @@
             <span>Daily Allowance (minutes per day)</span>
             <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" required />
           </label>
-          <label class="field">
+          <div class="field">
             <span>Auto-Unlock &amp; Reset Time (Daily)</span>
-            <select id="input-schedule-reset-hour" class="household-select" style="max-width:100%; width:100%; min-height:46px;">
-              <option value="0">00:00 (Midnight)</option>
-              <option value="5">05:00 AM</option>
-              <option value="6" selected>06:00 AM</option>
-              <option value="7">07:00 AM</option>
-              <option value="8">08:00 AM</option>
-              <option value="12">12:00 PM</option>
-              <option value="15">03:00 PM</option>
-            </select>
-          </label>
+            <input id="input-schedule-reset-hour" type="hidden" value="6" />
+            <button type="button" id="btn-schedule-reset-trigger" class="ios-time-trigger" aria-expanded="false" aria-controls="schedule-reset-wheel-wrap">
+              <span>Reset Time</span>
+              <span class="ios-time-pill">
+                <span id="schedule-reset-pill">06:00 AM</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </button>
+            <div id="schedule-reset-wheel-wrap" class="ios-wheel-wrap hidden">
+              <div class="ios-wheel-highlight" aria-hidden="true"></div>
+              <div id="schedule-reset-wheel" class="ios-wheel-scroll" role="listbox" aria-label="Reset hour"></div>
+            </div>
+          </div>
         </div>
 
         <div id="schedule-feedback" class="inline-feedback hidden" role="alert"></div>
@@ -826,6 +829,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204ae"></script>
+  <script type="module" src="/app.js?v=20261204af"></script>
 </body>
 </html>
