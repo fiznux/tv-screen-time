@@ -104,7 +104,7 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center"
                     android:lineSpacingMultiplier="1.2"
-                    android:text="1. Scan QR with phone Camera (or open tv.playz.id)\n2. Sign in to your parent account if prompted"
+                    android:text="1. Scan QR with phone Camera (or open tv.playz.id)\n2. Sign in to your account if prompted"
                     android:textColor="#94A3B8"
                     android:textSize="15sp" />
 
