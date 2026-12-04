@@ -780,8 +780,8 @@ el('btn-open-setup-guide')?.addEventListener('click', () => {
   trackEvent('setup_guide_opened', { source: 'dashboard' });
   el('modal-setup-guide').classList.remove('hidden');
 });
-el('btn-empty-guide')?.addEventListener('click', () => {
-  trackEvent('setup_guide_opened', { source: 'empty_state' });
+el('btn-topbar-guide')?.addEventListener('click', () => {
+  trackEvent('setup_guide_opened', { source: 'topbar' });
   el('modal-setup-guide').classList.remove('hidden');
 });
 el('btn-add-modal-guide')?.addEventListener('click', () => {
