@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204f" />
+  <link rel="stylesheet" href="/styles.css?v=20261204g" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -367,10 +367,16 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3 id="modal-add-tv-title">Pair a New Device</h3>
-        <button type="button" class="btn-close" data-close="modal-add-tv">✕</button>
+        <button type="button" class="btn-close" data-close="modal-add-tv" style="margin-left:auto;">✕</button>
       </div>
       <form id="form-add-tv" class="stack-form">
-        <div id="pair-qr-badge" class="inline-feedback is-success hidden"></div>
+        <div id="pair-qr-hero" class="pair-qr-hero hidden">
+          <div id="pair-qr-icon" class="pair-qr-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+          </div>
+          <h3 id="pair-qr-title" class="pair-qr-title">Pair This TV</h3>
+          <span id="pair-qr-code-pill" class="pair-qr-code-pill"></span>
+        </div>
         <div id="pair-manual-section" class="stack-form">
           <label class="field">
             <span>6-Digit Pairing Code (shown on device)</span>
@@ -383,7 +389,7 @@
           </button>
         </div>
         <label class="field">
-          <span>Device Name</span>
+          <span id="label-tv-name">Device Name</span>
           <input id="input-tv-name" type="text" placeholder="e.g. Living Room TV, Kid's Phone" required maxlength="50" />
         </label>
         <div id="pair-feedback" class="inline-feedback hidden" role="alert"></div>
@@ -755,6 +761,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204f"></script>
+  <script type="module" src="/app.js?v=20261204g"></script>
 </body>
 </html>

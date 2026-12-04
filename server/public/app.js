@@ -189,26 +189,35 @@ function savePendingPairFromRoute() {
 
 function setAddDeviceModalMode(mode, formattedCode = '', deviceType = 'tv') {
   const isQr = mode === 'qr';
+  const isPhone = deviceType === 'phone';
   el('pair-manual-section')?.classList.toggle('hidden', isQr);
   el('btn-add-modal-guide')?.classList.toggle('hidden', isQr);
-  const qrBadge = el('pair-qr-badge');
-  if (qrBadge) {
-    if (isQr && formattedCode) {
-      qrBadge.textContent = `✓ QR Code Ready (${formattedCode})`;
-      qrBadge.className = 'inline-feedback is-success';
-    } else {
-      qrBadge.textContent = '';
-      qrBadge.className = 'inline-feedback is-success hidden';
+  el('modal-add-tv-title')?.classList.toggle('hidden', isQr);
+  el('pair-qr-hero')?.classList.toggle('hidden', !isQr);
+
+  if (isQr) {
+    const iconEl = el('pair-qr-icon');
+    if (iconEl) {
+      iconEl.innerHTML = isPhone
+        ? '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>'
+        : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>';
     }
+    const qrTitle = el('pair-qr-title');
+    if (qrTitle) qrTitle.textContent = isPhone ? 'Pair This Phone' : 'Pair This TV';
+    const pill = el('pair-qr-code-pill');
+    if (pill) pill.textContent = formattedCode ? `Code ${formattedCode}` : '';
   }
-  const title = el('modal-add-tv-title');
-  if (title) title.textContent = isQr ? 'Confirm Device' : 'Pair a New Device';
+
+  const label = el('label-tv-name');
+  if (label) label.textContent = isQr ? (isPhone ? 'Name this phone' : 'Name this TV') : 'Device Name';
+
   const submitBtn = el('btn-pair-submit');
-  if (submitBtn) submitBtn.textContent = isQr ? 'Confirm & Pair' : 'Pair Device';
+  if (submitBtn) submitBtn.textContent = isQr ? (isPhone ? 'Pair Phone' : 'Pair TV') : 'Pair Device';
+
   if (isQr) {
     const nameInput = el('input-tv-name');
     if (nameInput && !nameInput.value.trim()) {
-      nameInput.value = deviceType === 'phone' ? "Kid's Phone" : 'Living Room TV';
+      nameInput.value = isPhone ? "Kid's Phone" : 'Living Room TV';
     }
   }
 }
@@ -1085,7 +1094,6 @@ function handleScannedQrText(raw) {
   }
   stopQrScanner();
   setAddDeviceModalMode('qr', formatted, type || 'tv');
-  el('input-tv-name')?.focus();
   trackEvent('qr_scanner_detected', { device_type: type || 'unknown' });
   toast(`QR scanned (${code.slice(0, 3)}-${code.slice(3)})!`);
   return true;
