@@ -294,7 +294,10 @@
         <button type="button" class="btn-close" data-close="modal-households">✕</button>
       </div>
       <div id="households-list" class="account-sheet-actions" style="margin-bottom:14px;"></div>
-      <button id="btn-modal-add-household" type="button" class="btn btn-primary btn-block">+ Create or Join Household</button>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-modal-add-household" type="button" class="btn btn-primary btn-block">+ Create or Join Household</button>
+        <button id="btn-modal-rename-household" type="button" class="btn btn-ghost btn-block hidden">Rename Current Household</button>
+      </div>
     </div>
   </div>
 
@@ -819,6 +822,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204z"></script>
+  <script type="module" src="/app.js?v=20261204aa"></script>
 </body>
 </html>

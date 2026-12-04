@@ -337,6 +337,7 @@ function renderHouseholdsModal(activeSlug) {
       </button>
     `;
   }).join('');
+  el('btn-modal-rename-household')?.classList.toggle('hidden', activeHousehold?.role !== 'owner');
 }
 
 async function openHousehold(slug) {
@@ -531,6 +532,7 @@ function renderTvs() {
       </article>
     `;
   }).join('');
+  el('btn-modal-rename-household')?.classList.toggle('hidden', activeHousehold?.role !== 'owner');
 }
 
 function renderMembers(members, invites = []) {
@@ -982,6 +984,13 @@ document.querySelectorAll('[data-contact-form]').forEach((form) => {
       btn.textContent = origLabel;
     }
   });
+});
+
+el('btn-modal-rename-household')?.addEventListener('click', () => {
+  el('modal-households')?.classList.add('hidden');
+  el('modal-family')?.classList.remove('hidden');
+  document.querySelector('.setup-tab[data-family-tab="settings"]')?.click();
+  setTimeout(() => el('input-household-name')?.focus(), 50);
 });
 
 el('btn-new-household').addEventListener('click', () => {
