@@ -592,8 +592,14 @@ app.post('/api/households/:slug/sync', requireAuth, (req, res) => {
 
 // ── Pair a TV using its 6-digit code ──
 app.post('/api/tvs/pair', requireAuth, (req, res) => {
-  if (!checkRateLimit(`pair_submit:${req.user.uid}:${getClientIp(req)}`, 10, 60_000)) {
-    return res.status(429).json({ error: 'Too many pairing attempts. Please wait a minute.' });
+  const clientIp = getClientIp(req);
+  if (
+    !checkRateLimit(`pair_submit_uid:${req.user.uid}`, 5, 60_000) ||
+    !checkRateLimit(`pair_submit_ip:${clientIp}`, 10, 60_000) ||
+    !checkRateLimit(`pair_submit_uid_hr:${req.user.uid}`, 20, 3_600_000) ||
+    !checkRateLimit(`pair_submit_ip_hr:${clientIp}`, 30, 3_600_000)
+  ) {
+    return res.status(429).json({ error: 'Too many pairing attempts. Please wait before trying again.' });
   }
   const rawCode = String(req.body?.code || '').replace(/\D/g, '');
   const tvName = String(req.body?.name || '').trim().slice(0, 50) || 'Living Room TV';
