@@ -1528,8 +1528,9 @@ async function handleTvAction(action, tvId) {
       const tv = tvs.find((t) => t.id === tvId);
       el('device-actions-title').textContent = tv?.name || 'Device Options';
       if (el('sheet-mute-label')) {
-        el('sheet-mute-label').textContent = tv?.isMuted ? 'Unmute Audio' : 'Mute Audio';
+        el('sheet-mute-label').textContent = tv?.isMuted ? 'Unmute' : 'Mute';
       }
+      el('sheet-mute-tile')?.classList.toggle('is-active', Boolean(tv?.isMuted));
       el('device-actions-sub').textContent = tv?.deviceType === 'phone' ? 'Android Phone / Tablet' : 'Android TV / Google TV';
       el('modal-device-actions').classList.remove('hidden');
       return;

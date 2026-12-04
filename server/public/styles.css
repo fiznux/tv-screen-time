@@ -1317,6 +1317,92 @@ textarea:focus {
   border-color: rgba(220, 38, 38, 0.18);
 }
 
+.sheet-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sheet-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border-radius: 16px;
+  border: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.08s ease;
+}
+
+.sheet-quick-tile:hover {
+  background: #ebedf0;
+}
+
+.sheet-quick-tile:active {
+  transform: scale(0.97);
+}
+
+.sheet-quick-tile.is-active {
+  background: rgba(0, 128, 105, 0.12);
+  color: var(--wa-teal);
+}
+
+.sheet-group {
+  background: var(--surface-2);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-group-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: none;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheet-group-row:last-child {
+  border-bottom: none;
+}
+
+.sheet-group-row:hover {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.sheet-danger-link {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: none;
+  background: transparent;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.sheet-danger-link:hover {
+  background: #fef2f2;
+}
+
 .btn-icon-more {
   width: 36px;
   height: 36px;
