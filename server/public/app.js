@@ -222,7 +222,7 @@ function setAddDeviceModalMode(mode, formattedCode = '', deviceType = 'tv') {
   }
 }
 
-function openPendingPairModalIfPresent() {
+async function openPendingPairModalIfPresent() {
   const route = parseRoute();
   let pairCode = route.pairCode;
   let pairType = route.pairType;
@@ -237,13 +237,21 @@ function openPendingPairModalIfPresent() {
     sessionStorage.removeItem('tv_pending_pair_code');
     sessionStorage.removeItem('tv_pending_pair_type');
   } catch {}
-  const formatted = formatPairCode(pairCode);
-  el('input-pair-code').value = formatted;
-  if (pairType === 'phone' || pairType === 'tv') {
-    setSelectedDeviceType(pairType);
+  const digits = String(pairCode).replace(/\D/g, '').slice(0, 6);
+  if (digits.length !== 6) return;
+  try {
+    const check = await api(`/api/tvs/pair-check?code=${encodeURIComponent(digits)}`);
+    const resolvedType = check?.deviceType === 'phone' || check?.deviceType === 'tv'
+      ? check.deviceType
+      : (pairType === 'phone' ? 'phone' : 'tv');
+    const formatted = formatPairCode(digits);
+    el('input-pair-code').value = formatted;
+    setSelectedDeviceType(resolvedType);
+    setAddDeviceModalMode('qr', formatted, resolvedType);
+    el('modal-add-tv').classList.remove('hidden');
+  } catch (err) {
+    toast(err?.message || 'This QR code has expired. Refresh the code on your TV and scan again.');
   }
-  setAddDeviceModalMode('qr', formatted, pairType === 'phone' ? 'phone' : 'tv');
-  el('modal-add-tv').classList.remove('hidden');
 }
 
 async function loadBootstrap() {
@@ -1098,15 +1106,23 @@ function handleScannedQrText(raw) {
 
   if (code.length !== 6) return false;
 
-  const formatted = formatPairCode(code);
-  el('input-pair-code').value = formatted;
-  if (type) {
-    setSelectedDeviceType(type);
-  }
   stopQrScanner();
-  setAddDeviceModalMode('qr', formatted, type || 'tv');
-  trackEvent('qr_scanner_detected', { device_type: type || 'unknown' });
-  toast(`QR scanned (${code.slice(0, 3)}-${code.slice(3)})!`);
+  api(`/api/tvs/pair-check?code=${encodeURIComponent(code)}`)
+    .then((check) => {
+      const resolvedType = check?.deviceType === 'phone' || check?.deviceType === 'tv'
+        ? check.deviceType
+        : (type || 'tv');
+      const formatted = formatPairCode(code);
+      el('input-pair-code').value = formatted;
+      setSelectedDeviceType(resolvedType);
+      setAddDeviceModalMode('qr', formatted, resolvedType);
+      el('modal-add-tv').classList.remove('hidden');
+      trackEvent('qr_scanner_detected', { device_type: resolvedType });
+    })
+    .catch((err) => {
+      el('modal-add-tv').classList.add('hidden');
+      toast(err?.message || 'This QR code has expired. Refresh the code on your TV and scan again.');
+    });
   return true;
 }
 

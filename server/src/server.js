@@ -590,8 +590,7 @@ app.post('/api/households/:slug/sync', requireAuth, (req, res) => {
   res.json({ ok: true, totalDevices: tvs.length, pushedOnlineCount });
 });
 
-// ── Pair a TV using its 6-digit code ──
-app.post('/api/tvs/pair', requireAuth, (req, res) => {
+function checkPairAttemptRateLimit(req, res) {
   const clientIp = getClientIp(req);
   if (
     !checkRateLimit(`pair_submit_uid:${req.user.uid}`, 5, 60_000) ||
@@ -599,8 +598,32 @@ app.post('/api/tvs/pair', requireAuth, (req, res) => {
     !checkRateLimit(`pair_submit_uid_hr:${req.user.uid}`, 20, 3_600_000) ||
     !checkRateLimit(`pair_submit_ip_hr:${clientIp}`, 30, 3_600_000)
   ) {
-    return res.status(429).json({ error: 'Too many pairing attempts. Please wait before trying again.' });
+    res.status(429).json({ error: 'Too many pairing attempts. Please wait before trying again.' });
+    return false;
   }
+  return true;
+}
+
+// ── Pre-validate a pairing code before showing the confirm sheet ──
+app.get('/api/tvs/pair-check', requireAuth, (req, res) => {
+  if (!checkPairAttemptRateLimit(req, res)) return;
+  const rawCode = String(req.query.code || '').replace(/\D/g, '');
+  if (rawCode.length !== 6) {
+    return res.status(400).json({ valid: false, error: 'Invalid pairing code.' });
+  }
+  const pairing = db.prepare('SELECT device_type, paired_at, expires_at FROM pairing_codes WHERE code = ?').get(rawCode);
+  if (!pairing || pairing.expires_at < Date.now()) {
+    return res.status(404).json({ valid: false, error: 'This QR code has expired. Refresh the code on your TV and scan again.' });
+  }
+  if (pairing.paired_at) {
+    return res.status(409).json({ valid: false, error: 'This QR code was already used.' });
+  }
+  res.json({ valid: true, deviceType: pairing.device_type || 'tv' });
+});
+
+// ── Pair a TV using its 6-digit code ──
+app.post('/api/tvs/pair', requireAuth, (req, res) => {
+  if (!checkPairAttemptRateLimit(req, res)) return;
   const rawCode = String(req.body?.code || '').replace(/\D/g, '');
   const tvName = String(req.body?.name || '').trim().slice(0, 50) || 'Living Room TV';
   const householdSlug = String(req.body?.householdSlug || '').trim();
