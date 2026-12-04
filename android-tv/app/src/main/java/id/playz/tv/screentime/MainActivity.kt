@@ -37,6 +37,8 @@ class MainActivity : AppCompatActivity() {
     private var activePairSecret: String? = null
     private var pendingPermissionCheck: String? = null
     private var pollingPair = false
+    private var showingPermissionsOverride = false
+    private var forcePermissionsStep = false
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -86,7 +88,21 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSyncNow)?.setOnClickListener {
             forceSyncNow()
         }
+        findViewById<Button>(R.id.btnContinueToPair)?.setOnClickListener {
+            forcePermissionsStep = false
+            showingPermissionsOverride = true
+            updateFlowStep()
+        }
+        findViewById<Button>(R.id.btnBackToPermissions)?.setOnClickListener {
+            forcePermissionsStep = true
+            updateFlowStep()
+        }
+        findViewById<Button>(R.id.btnPairedPermissions)?.setOnClickListener {
+            forcePermissionsStep = true
+            updateFlowStep()
+        }
 
+        updateFlowStep()
         if (store.deviceToken != null) {
             startScreenTimeService()
             showPairedPanel()
@@ -140,9 +156,59 @@ class MainActivity : AppCompatActivity() {
         val summary = findViewById<TextView>(R.id.txtPermissionsSummary)
         val enabledCount = listOf(hasOverlay, hasShot, hasA11y).count { it }
         summary?.text = if (hasOverlay) {
-            "CHECKLIST • $enabledCount ACTIVE (READY)"
+            "STEP 1 OF 2 • $enabledCount ACTIVE (READY)"
         } else {
-            "CHECKLIST • ACTION NEEDED"
+            "STEP 1 OF 2 • ACTION NEEDED"
+        }
+
+        val continueBtn = findViewById<Button>(R.id.btnContinueToPair)
+        if (continueBtn != null) {
+            if (store.deviceToken != null) {
+                continueBtn.text = "← Back to Status"
+                continueBtn.setBackgroundResource(R.drawable.bg_pill_primary)
+                continueBtn.setTextColor(0xFFFFFFFF.toInt())
+            } else if (hasOverlay) {
+                continueBtn.text = "Continue to Pair (Step 2) →"
+                continueBtn.setBackgroundResource(R.drawable.bg_pill_primary)
+                continueBtn.setTextColor(0xFFFFFFFF.toInt())
+            } else {
+                continueBtn.text = "Skip for now →"
+                continueBtn.setBackgroundResource(R.drawable.bg_pill_secondary)
+                continueBtn.setTextColor(0xFFE2E8F0.toInt())
+            }
+        }
+        updateFlowStep()
+    }
+
+    private fun updateFlowStep() {
+        val pairing = findViewById<LinearLayout>(R.id.panelPairing)
+        val paired = findViewById<LinearLayout>(R.id.panelPaired)
+        val perms = findViewById<LinearLayout>(R.id.panelPermissions)
+
+        val isPaired = store.deviceToken != null
+        val needsOverlay = !Settings.canDrawOverlays(this) && !showingPermissionsOverride
+
+        when {
+            forcePermissionsStep -> {
+                perms?.visibility = View.VISIBLE
+                pairing?.visibility = View.GONE
+                paired?.visibility = View.GONE
+            }
+            isPaired -> {
+                perms?.visibility = View.GONE
+                pairing?.visibility = View.GONE
+                paired?.visibility = View.VISIBLE
+            }
+            needsOverlay -> {
+                perms?.visibility = View.VISIBLE
+                pairing?.visibility = View.GONE
+                paired?.visibility = View.GONE
+            }
+            else -> {
+                perms?.visibility = View.GONE
+                pairing?.visibility = View.VISIBLE
+                paired?.visibility = View.GONE
+            }
         }
     }
 
@@ -291,13 +357,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPairingPanel() {
-        findViewById<LinearLayout>(R.id.panelPairing).visibility = View.VISIBLE
-        findViewById<LinearLayout>(R.id.panelPaired).visibility = View.GONE
+        showingPermissionsOverride = false
+        updateFlowStep()
     }
 
     private fun showPairedPanel() {
-        findViewById<LinearLayout>(R.id.panelPairing).visibility = View.GONE
-        findViewById<LinearLayout>(R.id.panelPaired).visibility = View.VISIBLE
+        forcePermissionsStep = false
+        updateFlowStep()
         updatePairedUi(store.loadState(), false)
     }
 
