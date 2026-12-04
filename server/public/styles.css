@@ -1342,6 +1342,115 @@ textarea:focus {
   transform: scale(1.04);
 }
 
+.schedule-hero-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.schedule-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+}
+
+.schedule-step-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(17, 27, 33, 0.06);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.schedule-step-btn:hover {
+  background: #f8fafb;
+}
+
+.schedule-step-btn:active {
+  transform: scale(0.94);
+}
+
+.schedule-hero-input-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 112px;
+}
+
+#input-schedule-minutes {
+  width: 124px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: center;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  -moz-appearance: textfield;
+}
+
+#input-schedule-minutes:focus {
+  outline: none;
+}
+
+#input-schedule-minutes::-webkit-outer-spin-button,
+#input-schedule-minutes::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.schedule-hero-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.schedule-presets {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.schedule-preset-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.schedule-preset-chip.is-active {
+  background: rgba(0, 128, 105, 0.12);
+  border-color: rgba(0, 128, 105, 0.35);
+  color: var(--primary);
+}
+
 .hh-option-title {
   font-size: 15px;
   font-weight: 700;

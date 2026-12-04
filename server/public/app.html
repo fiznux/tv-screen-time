@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204ad" />
+  <link rel="stylesheet" href="/styles.css?v=20261204ae" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -663,10 +663,26 @@
         </label>
 
         <div id="schedule-fields" class="schedule-fields" style="display:flex;flex-direction:column;gap:12px;">
-          <label class="field">
-            <span>Daily Allowance (minutes per day)</span>
-            <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" required />
-          </label>
+          <div class="field">
+            <span>Daily Allowance</span>
+            <div class="schedule-hero-card">
+              <div class="schedule-hero-row">
+                <button type="button" class="schedule-step-btn" data-schedule-step="-5" aria-label="Decrease by 5 minutes">-5</button>
+                <div class="schedule-hero-input-wrap">
+                  <input id="input-schedule-minutes" type="number" min="1" max="720" value="60" inputmode="numeric" required aria-label="Daily allowance in minutes" />
+                  <span class="schedule-hero-unit">minutes / day</span>
+                </div>
+                <button type="button" class="schedule-step-btn" data-schedule-step="5" aria-label="Increase by 5 minutes">+5</button>
+              </div>
+              <div class="schedule-presets">
+                <button type="button" class="schedule-preset-chip" data-schedule-preset="15">15m</button>
+                <button type="button" class="schedule-preset-chip" data-schedule-preset="30">30m</button>
+                <button type="button" class="schedule-preset-chip" data-schedule-preset="60">60m</button>
+                <button type="button" class="schedule-preset-chip" data-schedule-preset="90">90m</button>
+                <button type="button" class="schedule-preset-chip" data-schedule-preset="120">2h</button>
+              </div>
+            </div>
+          </div>
           <div class="field">
             <span>Auto-Unlock &amp; Reset Time (Daily)</span>
             <input id="input-schedule-reset-hour" type="hidden" value="6" />
@@ -829,6 +845,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204ag"></script>
+  <script type="module" src="/app.js?v=20261204ah"></script>
 </body>
 </html>

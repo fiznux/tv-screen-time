@@ -2074,10 +2074,33 @@ function syncScheduleToggleUI() {
   if (submitBtn) {
     submitBtn.textContent = enabled ? 'Save Daily Schedule' : 'Turn Off Daily Schedule';
   }
+  document.querySelectorAll('[data-schedule-preset]').forEach((chip) => {
+    chip.classList.toggle('is-active', enabled && Number(chip.dataset.schedulePreset) === mins);
+  });
 }
 
 el('toggle-schedule-enabled')?.addEventListener('change', syncScheduleToggleUI);
 el('input-schedule-minutes')?.addEventListener('input', syncScheduleToggleUI);
+
+document.querySelectorAll('[data-schedule-step]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = el('input-schedule-minutes');
+    if (!input) return;
+    const step = Number(btn.dataset.scheduleStep || 0);
+    const next = Math.max(1, Math.min(720, (Number(input.value) || 60) + step));
+    input.value = String(next);
+    syncScheduleToggleUI();
+  });
+});
+
+document.querySelectorAll('[data-schedule-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = el('input-schedule-minutes');
+    if (!input) return;
+    input.value = String(Number(btn.dataset.schedulePreset || 60));
+    syncScheduleToggleUI();
+  });
+});
 
 function openScheduleModal(tvId) {
   activeScheduleTvId = tvId;

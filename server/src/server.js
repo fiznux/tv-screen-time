@@ -149,6 +149,10 @@ function getLocalScheduleKey(nowMs, tzOffsetMinutes = 420, resetHour = 6) {
   return `${y}-${m}-${day}`;
 }
 
+function isTvActiveNow(row) {
+  return (Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0) && Boolean(row.is_awake);
+}
+
 function applyDailyResets(now = Date.now()) {
   const scheduled = db.prepare(`
     SELECT id, daily_limit_minutes, daily_reset_hour, tz_offset_minutes, last_daily_reset_key, is_online, is_awake
@@ -160,7 +164,7 @@ function applyDailyResets(now = Date.now()) {
     const key = getLocalScheduleKey(now, row.tz_offset_minutes, row.daily_reset_hour);
     if (row.last_daily_reset_key !== key) {
       const secs = Math.round(row.daily_limit_minutes * 60);
-      const isActive = (Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0) && Boolean(row.is_awake);
+      const isActive = isTvActiveNow(row);
       db.prepare(`
         UPDATE tvs
         SET is_locked = 0,
@@ -766,23 +770,26 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     pendingTimeRequests.delete(row.id);
     const minutes = Math.max(1, Math.min(720, Number(req.body?.minutes || 10)));
     const secs = Math.round(minutes * 60);
+    const isActive = isTvActiveNow(row);
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, is_paused = 0, auto_paused = 0, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, is_paused = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
-    `).run(secs, now + secs * 1000, row.id);
+    `).run(isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, row.id);
     logDetail = `gave +${minutes}m`;
   } else if (action === 'add' || action === 'approve_time') {
     pendingTimeRequests.delete(row.id);
     const minutes = Math.max(1, Math.min(240, Number(req.body?.minutes || (action === 'approve_time' ? 15 : 5))));
     const extraSecs = Math.round(minutes * 60);
     const nextRemaining = (live.isLocked ? 0 : live.remainingSeconds) + extraSecs;
-    const nextEndsAt = live.isPaused ? null : now + nextRemaining * 1000;
+    const isActive = !live.isPaused && isTvActiveNow(row);
+    const autoPaused = !live.isPaused && !isActive ? 1 : 0;
+    const nextEndsAt = isActive ? now + nextRemaining * 1000 : null;
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, auto_paused = 0, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
-    `).run(nextRemaining, nextEndsAt, row.id);
+    `).run(autoPaused, nextRemaining, nextEndsAt, row.id);
     logDetail = `gave +${minutes}m`;
   } else if (action === 'dismiss_time') {
     pendingTimeRequests.delete(row.id);
@@ -847,6 +854,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
       const tzOffset = Math.max(-720, Math.min(840, Math.round(Number(req.body?.tzOffsetMinutes ?? 420))));
       const key = getLocalScheduleKey(now, tzOffset, resetHour);
       const secs = limitMins * 60;
+      const isActive = isTvActiveNow(row);
       db.prepare(`
         UPDATE tvs
         SET daily_limit_minutes = ?,
@@ -855,10 +863,11 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
             last_daily_reset_key = ?,
             is_locked = 0,
             is_paused = 0,
+            auto_paused = ?,
             remaining_seconds = ?,
             timer_ends_at = ?
         WHERE id = ?
-      `).run(limitMins, resetHour, tzOffset, key, secs, now + secs * 1000, row.id);
+      `).run(limitMins, resetHour, tzOffset, key, isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, row.id);
       logDetail = `set ${limitMins}m daily limit`;
     }
   } else {
