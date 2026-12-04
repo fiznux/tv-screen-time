@@ -320,6 +320,11 @@ function updateProfileUI(user, role) {
   }
 }
 
+function closeHouseholdMenus() {
+  document.querySelectorAll('.hh-menu-popover').forEach((m) => m.classList.add('hidden'));
+  document.querySelectorAll('.hh-more-btn').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+}
+
 function renderHouseholdsModal(activeSlug) {
   const list = el('households-list');
   if (!list) return;
@@ -328,15 +333,20 @@ function renderHouseholdsModal(activeSlug) {
     return `
       <div class="hh-option-row ${isActive ? 'is-active' : ''}">
         <button type="button" class="hh-option-main" data-switch-slug="${escapeHtml(h.slug)}">
-          <div class="hh-option-title">${escapeHtml(h.name)}</div>
-          <div class="hh-option-sub">tv.playz.id/${escapeHtml(h.slug)} • ${escapeHtml(h.role || 'member')}</div>
+          <span class="hh-radio-dot" aria-hidden="true">${isActive ? svgIcon('check', 13) : ''}</span>
+          <div style="min-width:0;">
+            <div class="hh-option-title">${escapeHtml(h.name)}</div>
+            <div class="hh-option-sub">tv.playz.id/${escapeHtml(h.slug)} · ${escapeHtml(h.role || 'member')}</div>
+          </div>
         </button>
-        <div class="hh-option-actions">
-          ${isActive ? '<span class="pill online">Active</span>' : ''}
+        <button type="button" class="hh-more-btn" data-hh-menu-toggle="${escapeHtml(h.slug)}" aria-haspopup="true" aria-expanded="false" aria-label="Options for ${escapeHtml(h.name)}">
+          ${svgIcon('dots', 18)}
+        </button>
+        <div class="hh-menu-popover hidden" data-hh-menu="${escapeHtml(h.slug)}" role="menu">
           ${h.role === 'owner'
-            ? `<button type="button" class="hh-icon-btn" data-rename-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" title="Rename household" aria-label="Rename ${escapeHtml(h.name)}">${svgIcon('pencil', 15)}</button>`
+            ? `<button type="button" class="hh-menu-item" data-rename-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" role="menuitem">${svgIcon('pencil', 15)}<span>Rename</span></button>`
             : ''}
-          <button type="button" class="hh-icon-btn hh-icon-btn-danger" data-leave-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" title="Leave household" aria-label="Leave ${escapeHtml(h.name)}">${svgIcon('logout', 15)}</button>
+          <button type="button" class="hh-menu-item hh-menu-item-danger" data-leave-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" role="menuitem">${svgIcon('logout', 15)}<span>Leave Household</span></button>
         </div>
       </div>
     `;
@@ -411,7 +421,8 @@ function svgIcon(name, size = 16) {
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
     pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>'
   };
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
 }
@@ -737,9 +748,30 @@ el('btn-account-households')?.addEventListener('click', () => {
   openHouseholdsModal();
 });
 
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.hh-more-btn') && !e.target.closest('.hh-menu-popover')) {
+    closeHouseholdMenus();
+  }
+});
+
 el('households-list')?.addEventListener('click', async (e) => {
+  const toggleBtn = e.target.closest('[data-hh-menu-toggle]');
+  if (toggleBtn) {
+    e.stopPropagation();
+    const row = toggleBtn.closest('.hh-option-row');
+    const menu = row?.querySelector('.hh-menu-popover');
+    const isOpen = menu && !menu.classList.contains('hidden');
+    closeHouseholdMenus();
+    if (menu && !isOpen) {
+      menu.classList.remove('hidden');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
+
   const renameBtn = e.target.closest('[data-rename-hh]');
   if (renameBtn) {
+    closeHouseholdMenus();
     renamingHouseholdSlug = renameBtn.dataset.renameHh;
     const hhName = renameBtn.dataset.hhName || '';
     if (el('rename-hh-label')) el('rename-hh-label').textContent = `Rename "${hhName}"`;
@@ -756,6 +788,7 @@ el('households-list')?.addEventListener('click', async (e) => {
 
   const leaveBtn = e.target.closest('[data-leave-hh]');
   if (leaveBtn) {
+    closeHouseholdMenus();
     const slug = leaveBtn.dataset.leaveHh;
     const hhName = leaveBtn.dataset.hhName || 'this household';
     if (!slug || !confirm(`Leave "${hhName}"?`)) return;

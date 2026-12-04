@@ -1043,16 +1043,18 @@ textarea:focus {
 }
 
 .hh-option-row {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  gap: 8px;
+  padding: 12px 10px 12px 14px;
+  border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .hh-option-row:hover {
@@ -1060,52 +1062,103 @@ textarea:focus {
 }
 
 .hh-option-row.is-active {
-  background: #eafdf0;
-  border-color: rgba(0, 128, 105, 0.35);
+  background: #effcf3;
+  border-color: rgba(0, 128, 105, 0.3);
 }
 
 .hh-option-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   background: none;
   border: 0;
-  padding: 2px 4px;
+  padding: 0;
   text-align: left;
   color: inherit;
   cursor: pointer;
 }
 
-.hh-option-actions {
-  display: flex;
+.hh-radio-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.8px solid rgba(17, 27, 33, 0.22);
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   flex-shrink: 0;
+  color: #ffffff;
+  background: transparent;
 }
 
-.hh-icon-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 1px solid rgba(17, 27, 33, 0.08);
-  background: rgba(255, 255, 255, 0.78);
+.hh-option-row.is-active .hh-radio-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.hh-more-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.hh-icon-btn:hover {
-  background: #ffffff;
+.hh-more-btn:hover,
+.hh-more-btn[aria-expanded="true"] {
+  background: rgba(17, 27, 33, 0.07);
   color: var(--text);
-  border-color: var(--border);
 }
 
-.hh-icon-btn-danger:hover {
-  background: #fef2f2;
+.hh-menu-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 8px;
+  min-width: 184px;
+  background: #ffffff;
+  border: 1px solid rgba(17, 27, 33, 0.1);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 14px 36px rgba(17, 27, 33, 0.16);
+  z-index: 40;
+  animation: sheetIn 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hh-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hh-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.hh-menu-item-danger {
   color: #dc2626;
-  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.hh-menu-item-danger:hover {
+  background: #fef2f2;
 }
 
 .hh-option-title {
