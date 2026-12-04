@@ -326,18 +326,21 @@ function renderHouseholdsModal(activeSlug) {
   list.innerHTML = households.map((h) => {
     const isActive = h.slug === activeSlug;
     return `
-      <button type="button" class="hh-option-btn ${isActive ? 'is-active' : ''}" data-switch-slug="${escapeHtml(h.slug)}">
-        <div>
+      <div class="hh-option-row ${isActive ? 'is-active' : ''}">
+        <button type="button" class="hh-option-main" data-switch-slug="${escapeHtml(h.slug)}">
           <div class="hh-option-title">${escapeHtml(h.name)}</div>
           <div class="hh-option-sub">tv.playz.id/${escapeHtml(h.slug)} • ${escapeHtml(h.role || 'member')}</div>
+        </button>
+        <div class="hh-option-actions">
+          ${isActive ? '<span class="pill online">Active</span>' : ''}
+          ${h.role === 'owner'
+            ? `<button type="button" class="hh-icon-btn" data-rename-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" title="Rename household" aria-label="Rename ${escapeHtml(h.name)}">${svgIcon('pencil', 15)}</button>`
+            : ''}
+          <button type="button" class="hh-icon-btn hh-icon-btn-danger" data-leave-hh="${escapeHtml(h.slug)}" data-hh-name="${escapeHtml(h.name)}" title="Leave household" aria-label="Leave ${escapeHtml(h.name)}">${svgIcon('logout', 15)}</button>
         </div>
-        ${isActive
-          ? '<span class="pill online">Active</span>'
-          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>'}
-      </button>
+      </div>
     `;
   }).join('');
-  el('btn-modal-rename-household')?.classList.toggle('hidden', activeHousehold?.role !== 'owner');
 }
 
 async function openHousehold(slug) {
@@ -406,7 +409,9 @@ function svgIcon(name, size = 16) {
     pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
     play: '<polygon points="6 3 20 12 6 21 6 3"/>',
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'
+    unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+    pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
   };
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name] || ''}</svg>`;
 }
@@ -715,13 +720,13 @@ el('form-delete-account')?.addEventListener('submit', async (e) => {
   }
 });
 
+let renamingHouseholdSlug = null;
+
 function openHouseholdsModal() {
+  renamingHouseholdSlug = null;
   renderHouseholdsModal(activeHousehold?.slug);
   el('form-rename-household')?.classList.add('hidden');
   setFeedback('rename-hh-feedback', '');
-  if (el('input-household-name')) {
-    el('input-household-name').value = activeHousehold?.name || '';
-  }
   el('modal-households')?.classList.remove('hidden');
 }
 
@@ -732,7 +737,52 @@ el('btn-account-households')?.addEventListener('click', () => {
   openHouseholdsModal();
 });
 
-el('households-list')?.addEventListener('click', (e) => {
+el('households-list')?.addEventListener('click', async (e) => {
+  const renameBtn = e.target.closest('[data-rename-hh]');
+  if (renameBtn) {
+    renamingHouseholdSlug = renameBtn.dataset.renameHh;
+    const hhName = renameBtn.dataset.hhName || '';
+    if (el('rename-hh-label')) el('rename-hh-label').textContent = `Rename "${hhName}"`;
+    if (el('input-household-name')) el('input-household-name').value = hhName;
+    setFeedback('rename-hh-feedback', '');
+    el('form-rename-household')?.classList.remove('hidden');
+    setTimeout(() => {
+      const input = el('input-household-name');
+      input?.focus();
+      input?.select();
+    }, 30);
+    return;
+  }
+
+  const leaveBtn = e.target.closest('[data-leave-hh]');
+  if (leaveBtn) {
+    const slug = leaveBtn.dataset.leaveHh;
+    const hhName = leaveBtn.dataset.hhName || 'this household';
+    if (!slug || !confirm(`Leave "${hhName}"?`)) return;
+    try {
+      await api(`/api/households/${encodeURIComponent(slug)}/leave`, { method: 'POST' });
+      trackEvent('household_left');
+      if (slug === activeHousehold?.slug) {
+        el('modal-households')?.classList.add('hidden');
+        if (ws) {
+          ws.close();
+          ws = null;
+        }
+        activeHousehold = null;
+        tvs = [];
+        window.history.replaceState({}, '', '/');
+        await loadBootstrap();
+      } else {
+        households = households.filter((h) => h.slug !== slug);
+        renderHouseholdsModal(activeHousehold?.slug);
+      }
+      toast('Left household');
+    } catch (err) {
+      toast(err.message);
+    }
+    return;
+  }
+
   const btn = e.target.closest('[data-switch-slug]');
   if (!btn) return;
   const slug = btn.dataset.switchSlug;
@@ -992,46 +1042,10 @@ document.querySelectorAll('[data-contact-form]').forEach((form) => {
   });
 });
 
-el('btn-modal-rename-household')?.addEventListener('click', () => {
-  if (!activeHousehold || activeHousehold.role !== 'owner') return;
-  setFeedback('rename-hh-feedback', '');
-  if (el('input-household-name')) {
-    el('input-household-name').value = activeHousehold.name || '';
-  }
-  el('form-rename-household')?.classList.remove('hidden');
-  el('btn-modal-rename-household')?.classList.add('hidden');
-  setTimeout(() => {
-    const input = el('input-household-name');
-    input?.focus();
-    input?.select();
-  }, 30);
-});
-
 el('btn-cancel-rename-household')?.addEventListener('click', () => {
+  renamingHouseholdSlug = null;
   el('form-rename-household')?.classList.add('hidden');
   setFeedback('rename-hh-feedback', '');
-  el('btn-modal-rename-household')?.classList.toggle('hidden', activeHousehold?.role !== 'owner');
-});
-
-el('btn-leave-household')?.addEventListener('click', async () => {
-  if (!activeHousehold) return;
-  if (!confirm(`Leave "${activeHousehold.name}"?`)) return;
-  try {
-    await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}/leave`, { method: 'POST' });
-    trackEvent('household_left');
-    el('modal-households')?.classList.add('hidden');
-    if (ws) {
-      ws.close();
-      ws = null;
-    }
-    activeHousehold = null;
-    tvs = [];
-    window.history.replaceState({}, '', '/');
-    await loadBootstrap();
-    toast('Left household');
-  } catch (err) {
-    toast(err.message);
-  }
 });
 
 document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -1860,7 +1874,8 @@ el('form-rename')?.addEventListener('submit', async (e) => {
 
 el('form-rename-household')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!activeHousehold) return;
+  const targetSlug = renamingHouseholdSlug || activeHousehold?.slug;
+  if (!targetSlug) return;
   setFeedback('rename-hh-feedback', '');
   try {
     const name = el('input-household-name').value.trim();
@@ -1868,15 +1883,18 @@ el('form-rename-household')?.addEventListener('submit', async (e) => {
       setFeedback('rename-hh-feedback', 'Enter a household name.', 'error');
       return;
     }
-    const res = await api(`/api/households/${encodeURIComponent(activeHousehold.slug)}`, {
+    const res = await api(`/api/households/${encodeURIComponent(targetSlug)}`, {
       method: 'PATCH',
       body: JSON.stringify({ name })
     });
-    activeHousehold.name = res.name;
-    const h = households.find((item) => item.slug === activeHousehold.slug);
+    const h = households.find((item) => item.slug === targetSlug);
     if (h) h.name = res.name;
-    el('dash-hh-name').textContent = res.name;
-    renderHouseholdsModal(activeHousehold.slug);
+    if (activeHousehold?.slug === targetSlug) {
+      activeHousehold.name = res.name;
+      el('dash-hh-name').textContent = res.name;
+    }
+    renamingHouseholdSlug = null;
+    renderHouseholdsModal(activeHousehold?.slug);
     el('form-rename-household')?.classList.add('hidden');
     setFeedback('rename-hh-feedback', '');
     toast('Household renamed!');

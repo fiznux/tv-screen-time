@@ -1042,28 +1042,70 @@ textarea:focus {
   color: var(--muted);
 }
 
-.hh-option-btn {
+.hh-option-row {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  text-align: left;
-  cursor: pointer;
 }
 
-.hh-option-btn:hover {
+.hh-option-row:hover {
   background: #ebedf0;
 }
 
-.hh-option-btn.is-active {
+.hh-option-row.is-active {
   background: #eafdf0;
   border-color: rgba(0, 128, 105, 0.35);
+}
+
+.hh-option-main {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.hh-option-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hh-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(17, 27, 33, 0.08);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.hh-icon-btn:hover {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.hh-icon-btn-danger:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.25);
 }
 
 .hh-option-title {

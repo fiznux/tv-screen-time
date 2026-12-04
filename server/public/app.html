@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261204z" />
+  <link rel="stylesheet" href="/styles.css?v=20261204aa" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -297,7 +297,7 @@
 
       <form id="form-rename-household" class="stack-form hidden" style="margin:0 0 14px;">
         <label class="field">
-          <span>Rename Current Household</span>
+          <span id="rename-hh-label">Rename Household</span>
           <div class="inline-action-row">
             <input id="input-household-name" type="text" placeholder="e.g. Smith Family" maxlength="60" required />
             <button type="submit" class="btn btn-primary">Save</button>
@@ -307,11 +307,7 @@
         <div id="rename-hh-feedback" class="inline-feedback hidden" role="alert"></div>
       </form>
 
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <button id="btn-modal-add-household" type="button" class="btn btn-primary btn-block">+ Create or Join Household</button>
-        <button id="btn-modal-rename-household" type="button" class="btn btn-ghost btn-block hidden">Rename Current Household</button>
-        <button id="btn-leave-household" type="button" class="btn btn-danger btn-block">Leave Current Household</button>
-      </div>
+      <button id="btn-modal-add-household" type="button" class="btn btn-primary btn-block">+ Create or Join Household</button>
     </div>
   </div>
 
@@ -817,6 +813,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/app.js?v=20261204ab"></script>
+  <script type="module" src="/app.js?v=20261204ac"></script>
 </body>
 </html>
