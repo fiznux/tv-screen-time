@@ -737,6 +737,19 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     `).run(row.id);
   } else if (action === 'mute' || action === 'unmute') {
     db.prepare('UPDATE tvs SET is_muted = ? WHERE id = ?').run(action === 'mute' ? 1 : 0, row.id);
+  } else if (action === 'sleep') {
+    pendingTimeRequests.delete(row.id);
+    db.prepare(`
+      UPDATE tvs
+      SET is_locked = 1, is_paused = 0, is_muted = 1, remaining_seconds = 0, timer_ends_at = NULL
+      WHERE id = ?
+    `).run(row.id);
+    const tvSockets = tvConnections.get(row.id);
+    if (tvSockets) {
+      for (const ws of tvSockets) {
+        sendJson(ws, { type: 'sleep_tv' });
+      }
+    }
   } else if (action === 'rename') {
     const newName = String(req.body?.name || '').trim().slice(0, 50);
     if (!newName) return res.status(400).json({ error: 'Name required' });

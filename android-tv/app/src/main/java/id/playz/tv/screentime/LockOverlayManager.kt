@@ -192,6 +192,50 @@ class LockOverlayManager(private val context: Context) {
         }
     }
 
+    fun showSleepBlackout(tvName: String) {
+        hideWarning()
+        if (canDrawOverlays()) {
+            removeOverlayViewOnly()
+            try {
+                val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+                }
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                    PixelFormat.OPAQUE
+                ).apply {
+                    screenBrightness = 0f
+                }
+                val blackView = View(context).apply {
+                    setBackgroundColor(0xFF000000.toInt())
+                    isFocusableInTouchMode = true
+                    requestFocus()
+                    setOnClickListener {
+                        removeOverlayViewOnly()
+                        showLock(tvName)
+                    }
+                    setOnKeyListener { _, _, _ ->
+                        removeOverlayViewOnly()
+                        showLock(tvName)
+                        true
+                    }
+                }
+                wm.addView(blackView, params)
+                overlayView = blackView
+                return
+            } catch (_: Exception) {
+            }
+        }
+        showLock(tvName)
+    }
+
     fun hideLock() {
         isPinPromptActive = false
         removeOverlayViewOnly()

@@ -14,6 +14,11 @@ import android.view.accessibility.AccessibilityEvent
 class ScreenTimeAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ScreenCaptureManager.accessibilitySleepProvider = {
+                performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ScreenCaptureManager.accessibilityCaptureProvider = { callback ->
                 takeScreenshot(
@@ -71,6 +76,7 @@ class ScreenTimeAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         ScreenCaptureManager.accessibilityCaptureProvider = null
+        ScreenCaptureManager.accessibilitySleepProvider = null
         super.onDestroy()
     }
 }

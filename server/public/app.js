@@ -1514,6 +1514,15 @@ async function handleTvAction(action, tvId) {
       toast(nextAction === 'mute' ? 'Device muted' : 'Device unmuted');
       return;
     }
+    if (action === 'sleep') {
+      await api(`/api/tvs/${encodeURIComponent(tvId)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'sleep' })
+      });
+      await openHousehold(activeHousehold.slug);
+      toast('Sleep / blackout sent to TV');
+      return;
+    }
     if (action === 'more') {
       activeSheetTvId = tvId;
       const tv = tvs.find((t) => t.id === tvId);

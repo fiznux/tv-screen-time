@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 object ScreenCaptureManager {
     private var mediaProjection: MediaProjection? = null
     var accessibilityCaptureProvider: ((callback: (String?, String?) -> Unit) -> Unit)? = null
+    var accessibilitySleepProvider: (() -> Boolean)? = null
 
     fun hasProjection(): Boolean = mediaProjection != null
 

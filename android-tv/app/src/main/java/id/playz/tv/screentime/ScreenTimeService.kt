@@ -169,6 +169,14 @@ class ScreenTimeService : Service() {
                             val reqId = obj.optString("requestId", "")
                             mainHandler.post { handleScreenshotRequest(reqId) }
                         }
+                        "sleep_tv" -> {
+                            mainHandler.post {
+                                val slept = ScreenCaptureManager.accessibilitySleepProvider?.invoke() == true
+                                if (!slept) {
+                                    overlay.showSleepBlackout(store.loadState().tvName)
+                                }
+                            }
+                        }
                     }
                 } catch (_: Exception) {
                 }
