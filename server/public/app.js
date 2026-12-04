@@ -246,7 +246,7 @@ async function openPendingPairModalIfPresent() {
       ? check.deviceType
       : (pairType === 'phone' ? 'phone' : 'tv');
     const formatted = formatPairCode(digits);
-    el('input-pair-code').value = formatted;
+    setPairCodeValue(formatted);
     setSelectedDeviceType(resolvedType);
     setAddDeviceModalMode('qr', formatted, resolvedType);
     el('modal-add-tv').classList.remove('hidden');
@@ -791,28 +791,11 @@ el('households-list')?.addEventListener('click', async (e) => {
     closeHouseholdMenus();
     const slug = leaveBtn.dataset.leaveHh;
     const hhName = leaveBtn.dataset.hhName || 'this household';
-    if (!slug || !confirm(`Leave "${hhName}"?`)) return;
-    try {
-      await api(`/api/households/${encodeURIComponent(slug)}/leave`, { method: 'POST' });
-      trackEvent('household_left');
-      if (slug === activeHousehold?.slug) {
-        el('modal-households')?.classList.add('hidden');
-        if (ws) {
-          ws.close();
-          ws = null;
-        }
-        activeHousehold = null;
-        tvs = [];
-        window.history.replaceState({}, '', '/');
-        await loadBootstrap();
-      } else {
-        households = households.filter((h) => h.slug !== slug);
-        renderHouseholdsModal(activeHousehold?.slug);
-      }
-      toast('Left household');
-    } catch (err) {
-      toast(err.message);
-    }
+    if (!slug) return;
+    pendingLeaveHouseholdSlug = slug;
+    if (el('leave-hh-title')) el('leave-hh-title').textContent = `Leave "${hhName}"?`;
+    setFeedback('leave-hh-feedback', '');
+    el('modal-leave-household')?.classList.remove('hidden');
     return;
   }
 
@@ -823,6 +806,48 @@ el('households-list')?.addEventListener('click', async (e) => {
   if (slug && slug !== activeHousehold?.slug) {
     trackEvent('household_switched');
     openHousehold(slug);
+  }
+});
+
+let pendingLeaveHouseholdSlug = null;
+
+el('btn-confirm-leave-hh')?.addEventListener('click', async () => {
+  const slug = pendingLeaveHouseholdSlug;
+  if (!slug) return;
+  const btn = el('btn-confirm-leave-hh');
+  const orig = btn?.textContent || 'Leave Household';
+  setFeedback('leave-hh-feedback', '');
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Leaving…';
+    }
+    await api(`/api/households/${encodeURIComponent(slug)}/leave`, { method: 'POST' });
+    trackEvent('household_left');
+    pendingLeaveHouseholdSlug = null;
+    el('modal-leave-household')?.classList.add('hidden');
+    if (slug === activeHousehold?.slug) {
+      el('modal-households')?.classList.add('hidden');
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      activeHousehold = null;
+      tvs = [];
+      window.history.replaceState({}, '', '/');
+      await loadBootstrap();
+    } else {
+      households = households.filter((h) => h.slug !== slug);
+      renderHouseholdsModal(activeHousehold?.slug);
+    }
+    toast('Left household');
+  } catch (err) {
+    setFeedback('leave-hh-feedback', err.message || 'Failed to leave household', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
   }
 });
 
@@ -972,12 +997,18 @@ el('btn-share-partner')?.addEventListener('click', async () => {
 el('btn-open-add-tv').addEventListener('click', () => {
   trackEvent('pair_modal_opened', { source: 'header' });
   setAddDeviceModalMode('manual');
+  setPairCodeValue('');
+  resetPairFeedback();
   el('modal-add-tv').classList.remove('hidden');
+  setTimeout(() => getPairOtpBoxes()[0]?.focus(), 40);
 });
 el('btn-empty-add-tv').addEventListener('click', () => {
   trackEvent('pair_modal_opened', { source: 'empty_state' });
   setAddDeviceModalMode('manual');
+  setPairCodeValue('');
+  resetPairFeedback();
   el('modal-add-tv').classList.remove('hidden');
+  setTimeout(() => getPairOtpBoxes()[0]?.focus(), 40);
 });
 el('btn-open-setup-guide')?.addEventListener('click', () => {
   trackEvent('setup_guide_opened', { source: 'dashboard' });
@@ -996,7 +1027,10 @@ el('btn-setup-to-add')?.addEventListener('click', () => {
   el('modal-setup-guide').classList.add('hidden');
   trackEvent('pair_modal_opened', { source: 'setup_guide' });
   setAddDeviceModalMode('manual');
+  setPairCodeValue('');
+  resetPairFeedback();
   el('modal-add-tv').classList.remove('hidden');
+  setTimeout(() => getPairOtpBoxes()[0]?.focus(), 40);
 });
 document.querySelectorAll('.setup-tab[data-setup-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -1106,22 +1140,98 @@ function formatPairCode(raw) {
   return digits.length > 3 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
 }
 
+function getPairOtpBoxes() {
+  return Array.from(document.querySelectorAll('#pair-otp-group .otp-box'));
+}
+
+function syncHiddenPairCode() {
+  const digits = getPairOtpBoxes().map((b) => b.value.replace(/\D/g, '')).join('');
+  if (el('input-pair-code')) {
+    el('input-pair-code').value = digits ? formatPairCode(digits) : '';
+  }
+  getPairOtpBoxes().forEach((b) => b.classList.toggle('has-value', Boolean(b.value)));
+}
+
+function setPairCodeValue(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 6);
+  const boxes = getPairOtpBoxes();
+  boxes.forEach((box, idx) => {
+    box.value = digits[idx] || '';
+    box.classList.toggle('has-value', Boolean(box.value));
+  });
+  if (el('input-pair-code')) {
+    el('input-pair-code').value = digits ? formatPairCode(digits) : '';
+  }
+}
+
 function resetPairFeedback() {
   const fb = el('pair-feedback');
   if (fb) {
     fb.textContent = '';
     fb.className = 'inline-feedback hidden';
   }
-  el('input-pair-code')?.classList.remove('input-error');
+  el('pair-otp-group')?.classList.remove('is-error');
 }
 
-el('input-pair-code')?.addEventListener('input', (e) => {
-  resetPairFeedback();
-  const input = e.target;
-  const formatted = formatPairCode(input.value);
-  if (input.value !== formatted) {
-    input.value = formatted;
-  }
+getPairOtpBoxes().forEach((box, idx, boxes) => {
+  box.addEventListener('focus', () => box.select());
+
+  box.addEventListener('input', (e) => {
+    resetPairFeedback();
+    const digits = String(box.value || '').replace(/\D/g, '');
+    if (digits.length > 1) {
+      // Handle multi-digit paste or OS one-time-code autofill
+      const start = digits.length >= 6 ? 0 : idx;
+      digits.slice(0, 6 - start).split('').forEach((d, offset) => {
+        if (boxes[start + offset]) boxes[start + offset].value = d;
+      });
+      syncHiddenPairCode();
+      const nextIdx = Math.min(5, start + digits.length);
+      boxes[nextIdx]?.focus();
+      return;
+    }
+    box.value = digits;
+    syncHiddenPairCode();
+    if (digits && idx < boxes.length - 1) {
+      boxes[idx + 1].focus();
+    }
+  });
+
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace') {
+      if (box.value) {
+        box.value = '';
+        syncHiddenPairCode();
+        e.preventDefault();
+      } else if (idx > 0) {
+        boxes[idx - 1].value = '';
+        syncHiddenPairCode();
+        boxes[idx - 1].focus();
+        e.preventDefault();
+      }
+    } else if (e.key === 'ArrowLeft' && idx > 0) {
+      e.preventDefault();
+      boxes[idx - 1].focus();
+    } else if (e.key === 'ArrowRight' && idx < boxes.length - 1) {
+      e.preventDefault();
+      boxes[idx + 1].focus();
+    }
+  });
+
+  box.addEventListener('paste', (e) => {
+    const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    const digits = pasted.replace(/\D/g, '');
+    if (!digits) return;
+    e.preventDefault();
+    resetPairFeedback();
+    const start = digits.length >= 6 ? 0 : idx;
+    digits.slice(0, 6 - start).split('').forEach((d, offset) => {
+      if (boxes[start + offset]) boxes[start + offset].value = d;
+    });
+    syncHiddenPairCode();
+    const focusIdx = Math.min(5, start + digits.length - 1);
+    boxes[focusIdx]?.focus();
+  });
 });
 
 // ── QR Code Scanner (BarcodeDetector + jsQR fallback) ──
@@ -1285,7 +1395,7 @@ function handleScannedQrText(raw) {
         ? check.deviceType
         : (type || 'tv');
       const formatted = formatPairCode(code);
-      el('input-pair-code').value = formatted;
+      setPairCodeValue(formatted);
       setSelectedDeviceType(resolvedType);
       setAddDeviceModalMode('qr', formatted, resolvedType);
       el('modal-add-tv').classList.remove('hidden');
@@ -1441,6 +1551,16 @@ el('form-add-tv').addEventListener('submit', async (e) => {
       btn.textContent = 'Pairing…';
     }
     const code = el('input-pair-code').value;
+    if (String(code || '').replace(/\D/g, '').length !== 6) {
+      if (fb) {
+        fb.textContent = 'Enter the 6-digit pairing code shown on your device.';
+        fb.className = 'inline-feedback is-error';
+      }
+      el('pair-otp-group')?.classList.add('is-error');
+      const firstEmpty = getPairOtpBoxes().find((b) => !b.value) || getPairOtpBoxes()[0];
+      firstEmpty?.focus();
+      return;
+    }
     const name = el('input-tv-name').value.trim();
     const res = await api('/api/tvs/pair', {
       method: 'POST',
@@ -1454,7 +1574,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
     await new Promise((r) => setTimeout(r, 450));
     el('modal-add-tv').classList.add('hidden');
     resetPairFeedback();
-    el('input-pair-code').value = '';
+    setPairCodeValue('');
     el('input-tv-name').value = '';
     setAddDeviceModalMode('manual');
     await openHousehold(activeHousehold.slug);
@@ -1465,7 +1585,7 @@ el('form-add-tv').addEventListener('submit', async (e) => {
       fb.textContent = err.message || 'Failed to pair device';
       fb.className = 'inline-feedback is-error';
     }
-    el('input-pair-code')?.classList.add('input-error');
+    el('pair-otp-group')?.classList.add('is-error');
   } finally {
     if (btn) {
       btn.disabled = false;

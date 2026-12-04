@@ -1451,6 +1451,145 @@ textarea:focus {
   color: var(--primary);
 }
 
+.btn-danger-solid {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.btn-text-cancel {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.btn-text-cancel:hover {
+  color: var(--text);
+}
+
+.leave-warning-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.otp-box-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.otp-sep {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 18px;
+  user-select: none;
+}
+
+.otp-box {
+  width: 46px;
+  height: 56px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  text-align: center;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.otp-box:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(0, 128, 105, 0.14);
+}
+
+.otp-box.has-value {
+  background: #ffffff;
+  border-color: rgba(17, 27, 33, 0.22);
+}
+
+.otp-box-group.is-error .otp-box {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+@media (max-width: 390px) {
+  .btn-danger-solid {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.btn-text-cancel {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.btn-text-cancel:hover {
+  color: var(--text);
+}
+
+.leave-warning-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.otp-box-group {
+    gap: 6px;
+  }
+  .otp-box {
+    width: 40px;
+    height: 50px;
+    font-size: 20px;
+  }
+}
+
 .hh-option-title {
   font-size: 15px;
   font-weight: 700;

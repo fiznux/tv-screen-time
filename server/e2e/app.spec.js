@@ -139,6 +139,25 @@ test('dashboard household create, ellipsis rename/leave, and Daily Schedule togg
   await expect(page.locator('#family-panel-settings #input-household-name')).toHaveCount(0);
   await page.locator('[data-close="modal-family"]').click();
 
+  // 3b. Open Pair a New Device -> Apple-style 6 empty OTP boxes (auto-advance, backspace, paste, incomplete error)
+  await page.locator('#btn-empty-add-tv').click();
+  await expect(page.locator('#modal-add-tv')).toBeVisible();
+  const otpBoxes = page.locator('#pair-otp-group .otp-box');
+  await expect(otpBoxes).toHaveCount(6);
+  for (let i = 0; i < 6; i++) {
+    await expect(otpBoxes.nth(i)).toHaveValue('');
+  }
+  await otpBoxes.first().click();
+  await page.keyboard.type('482915');
+  await expect(page.locator('#input-pair-code')).toHaveValue('482-915');
+  await page.keyboard.press('Backspace');
+  await expect(otpBoxes.nth(5)).toHaveValue('');
+  await page.locator('#input-tv-name').fill('Test TV');
+  await page.locator('#btn-pair-submit').click();
+  await expect(page.locator('#pair-otp-group')).toHaveClass(/is-error/);
+  await page.locator('#input-tv-name').fill('');
+  await page.locator('[data-close="modal-add-tv"]').click();
+
   // 4. Pair a device via API and test Daily Schedule toggle + hero allowance + wheel time picker
   const slug = new URL(page.url()).pathname.replace('/', '');
   const pairReq = await page.request.post(`${baseUrl}/api/tv/pair/request`);
@@ -199,10 +218,27 @@ test('dashboard household create, ellipsis rename/leave, and Daily Schedule togg
   await page.locator('#btn-save-schedule').click();
   await expect(page.locator('#modal-schedule')).toBeHidden();
 
-  // 5. Leave Household via ellipsis menu
-  page.on('dialog', (dialog) => dialog.accept());
+  // 4b. Check daily-grouped 7-day Activity Log
+  await page.locator('.tv-card [data-action="more"]').click();
+  await page.locator('#modal-device-actions [data-sheet-action="logs"]').click();
+  await expect(page.locator('#modal-device-logs')).toBeVisible();
+  await expect(page.locator('#device-logs-sub')).toHaveText('Daily activity · Last 7 days');
+  await expect(page.locator('.device-log-day-header').first()).toHaveText('Today');
+  await page.locator('[data-close="modal-device-logs"]').click();
+
+  // 5. Leave Household via ellipsis menu -> warning modal -> Cancel first, then Confirm CTA
   await page.locator('#btn-switch-household').click();
   await page.locator('.hh-more-btn').first().click();
   await page.locator('[data-leave-hh]').first().click();
+  await expect(page.locator('#modal-leave-household')).toBeVisible();
+  await expect(page.locator('#leave-hh-risk')).toContainText('permanently delete');
+  await expect(page.locator('#btn-cancel-leave-hh')).toHaveText('Cancel');
+  await page.locator('#btn-cancel-leave-hh').click();
+  await expect(page.locator('#modal-leave-household')).toBeHidden();
+
+  await page.locator('.hh-more-btn').first().click();
+  await page.locator('[data-leave-hh]').first().click();
+  await expect(page.locator('#modal-leave-household')).toBeVisible();
+  await page.locator('#btn-confirm-leave-hh').click();
   await expect(page.locator('#view-create-household')).toBeVisible();
 });
