@@ -993,9 +993,20 @@ el('btn-scan-qr')?.addEventListener('click', async () => {
   try {
     trackEvent('qr_scanner_started');
     qrStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      },
       audio: false
     });
+    const videoTrack = qrStream.getVideoTracks()[0];
+    if (videoTrack?.getCapabilities && videoTrack.applyConstraints) {
+      const caps = videoTrack.getCapabilities();
+      if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+        videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      }
+    }
     const video = el('qr-video');
     video.srcObject = qrStream;
     await video.play();
