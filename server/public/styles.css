@@ -387,7 +387,7 @@ body.is-landing .topbar {
 .btn-wa-green {
   background: var(--wa-green);
   color: #111b21;
-  border-radius: 999px;
+  border-radius: 14px;
   font-weight: 700;
 }
 
@@ -399,7 +399,7 @@ body.is-landing .topbar {
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 14px;
 }
 
 .btn-wa-outline:hover {
@@ -409,7 +409,8 @@ body.is-landing .topbar {
 .btn-lg {
   padding: 13px 22px;
   font-size: 15px;
-  min-height: 48px;
+  min-height: 50px;
+  border-radius: 14px;
 }
 
 .wa-hero-mockup {
@@ -692,9 +693,9 @@ body.is-landing .topbar {
 
 .btn {
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 14px;
   padding: 11px 18px;
-  min-height: 44px;
+  min-height: 46px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -712,8 +713,9 @@ body.is-landing .topbar {
 }
 
 .btn-sm {
-  padding: 8px 13px;
-  min-height: 40px;
+  padding: 7px 14px;
+  min-height: 36px;
+  border-radius: 11px;
   font-size: 13px;
 }
 
@@ -759,6 +761,8 @@ body.is-landing .topbar {
   margin-top: 16px;
   background: #ffffff;
   border: 1px solid var(--border);
+  border-radius: 14px;
+  min-height: 48px;
   color: var(--text);
   padding: 12px 18px;
   box-shadow: 0 2px 8px rgba(17, 27, 33, 0.06);
@@ -861,7 +865,7 @@ textarea:focus {
 
 .btn-scan-qr-full {
   width: 100%;
-  height: 48px;
+  min-height: 46px;
   border-radius: 14px;
 }
 
@@ -2258,7 +2262,7 @@ textarea:focus {
 .tv-controls-primary .btn {
   flex: 1;
   min-height: 44px;
-  border-radius: 13px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
