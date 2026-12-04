@@ -235,9 +235,10 @@
                 android:padding="20dp">
 
                 <TextView
+                    android:id="@+id/txtPermissionsSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Client App Permissions"
+                    android:text="Setup Checklist"
                     android:textColor="#F8FAFC"
                     android:textSize="17sp"
                     android:textStyle="bold" />
@@ -251,6 +252,21 @@
                     android:text="Prominent Disclosure: Screen Time Control uses Display Over Other Apps (and optional Accessibility Lock Guard on supported builds) solely to show the full-screen lock screen over streaming apps like YouTube, TikTok, and Netflix when your family timer expires. No personal data or screen content is collected."
                     android:textColor="#94A3B8"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/txtPermissionFeedback"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_soft_box"
+                    android:paddingStart="12dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#4ADE80"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

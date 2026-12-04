@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
 
     private var activeCode: String? = null
     private var activePairSecret: String? = null
+    private var pendingPermissionCheck: String? = null
     private var pollingPair = false
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -96,21 +97,72 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissionButtons()
+        verifyPendingPermissionCheck()
+    }
+
+    private fun isAccessibilityGuardEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        return enabled.contains(packageName, ignoreCase = true)
     }
 
     private fun refreshPermissionButtons() {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val hasShot = ScreenCaptureManager.hasProjection() || ScreenCaptureManager.accessibilityCaptureProvider != null
+        val hasA11y = isAccessibilityGuardEnabled()
+
         val overlayBtn = findViewById<Button>(R.id.btnOverlayPermission)
-        overlayBtn.text = if (Settings.canDrawOverlays(this)) {
-            "Display Over Apps: Granted"
-        } else {
-            "Grant Display Over Apps"
-        }
+        overlayBtn.text = if (hasOverlay) "✓ Display Over Apps — Granted" else "○ Grant Display Over Apps"
+        overlayBtn.setBackgroundResource(if (hasOverlay) R.drawable.bg_pill_granted else R.drawable.bg_pill_primary)
+
         val shotBtn = findViewById<Button>(R.id.btnScreenshotPermission)
-        shotBtn.text = if (ScreenCaptureManager.hasProjection() || ScreenCaptureManager.accessibilityCaptureProvider != null) {
-            "TV Screenshot: Enabled"
-        } else {
-            "Enable TV Screenshot"
+        shotBtn.text = if (hasShot) "✓ TV Screenshot — Enabled" else "○ Enable TV Screenshot (Optional)"
+        shotBtn.setBackgroundResource(if (hasShot) R.drawable.bg_pill_granted else R.drawable.bg_pill_secondary)
+
+        val a11yBtn = findViewById<Button>(R.id.btnAccessibilityPermission)
+        if (a11yBtn != null && a11yBtn.visibility == View.VISIBLE) {
+            a11yBtn.text = if (hasA11y) "✓ Lock Guard — Enabled" else "○ Enable Lock Guard (Optional)"
+            a11yBtn.setBackgroundResource(if (hasA11y) R.drawable.bg_pill_granted else R.drawable.bg_pill_secondary)
         }
+
+        val summary = findViewById<TextView>(R.id.txtPermissionsSummary)
+        val enabledCount = listOf(hasOverlay, hasShot, hasA11y).count { it }
+        summary?.text = if (hasOverlay) {
+            "CHECKLIST • $enabledCount ACTIVE (READY)"
+        } else {
+            "CHECKLIST • ACTION NEEDED"
+        }
+    }
+
+    private fun verifyPendingPermissionCheck() {
+        val check = pendingPermissionCheck ?: return
+        pendingPermissionCheck = null
+        val box = findViewById<TextView>(R.id.txtPermissionFeedback) ?: return
+
+        val (ok, okMsg, failMsg) = when (check) {
+            "overlay" -> Triple(
+                Settings.canDrawOverlays(this),
+                "✓ Confirmed! Display Over Apps is now ON.",
+                "Display Over Apps is still OFF — tap again and enable Screen Time Control."
+            )
+            "screenshot" -> Triple(
+                ScreenCaptureManager.hasProjection() || ScreenCaptureManager.accessibilityCaptureProvider != null,
+                "✓ Confirmed! TV Screenshot is enabled.",
+                "TV Screenshot was not enabled."
+            )
+            "accessibility" -> Triple(
+                isAccessibilityGuardEnabled(),
+                "✓ Confirmed! Accessibility Lock Guard is ON.",
+                "Lock Guard is still OFF — enable Screen Time Control in Accessibility."
+            )
+            else -> return
+        }
+
+        box.text = if (ok) okMsg else failMsg
+        box.setTextColor(if (ok) 0xFF4ADE80.toInt() else 0xFFFBBF24.toInt())
+        box.visibility = View.VISIBLE
     }
 
     private fun showScreenshotDisclosureAndRequest() {
@@ -120,6 +172,7 @@ class MainActivity : AppCompatActivity() {
                 "Screen Time Control only captures a single frame when a parent explicitly taps the Screenshot button in their household dashboard at tv.playz.id."
             )
             .setPositiveButton("Continue") { _, _ ->
+                pendingPermissionCheck = "screenshot"
                 val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 @Suppress("DEPRECATION")
                 startActivityForResult(mgr.createScreenCaptureIntent(), REQ_MEDIA_PROJECTION)
@@ -153,6 +206,7 @@ class MainActivity : AppCompatActivity() {
                     "3. Press Back to return"
             )
             .setPositiveButton("Open Overlay List") { _, _ ->
+                pendingPermissionCheck = "overlay"
                 startActivity(
                     Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -161,6 +215,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             .setNeutralButton("Open App Info") { _, _ ->
+                pendingPermissionCheck = "overlay"
                 startActivity(
                     Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -179,6 +234,7 @@ class MainActivity : AppCompatActivity() {
                 "Screen Time Control Lock Guard uses Android AccessibilityService solely to detect when a user exits the lock screen (e.g. pressing Home) while the TV is locked and immediately bring the lock screen back. No personal data or screen content is read or transmitted."
             )
             .setPositiveButton("Open Accessibility Settings") { _, _ ->
+                pendingPermissionCheck = "accessibility"
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             .setNegativeButton("Cancel", null)

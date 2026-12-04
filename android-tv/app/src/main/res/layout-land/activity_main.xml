@@ -274,9 +274,10 @@
             android:padding="26dp">
 
             <TextView
+                android:id="@+id/txtPermissionsSummary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="DEVICE PERMISSIONS"
+                android:text="SETUP CHECKLIST"
                 android:textColor="#60A5FA"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -299,6 +300,21 @@
                 android:text="Used solely to display the lock screen over apps when your family timer expires. No personal data or screen content is stored."
                 android:textColor="#94A3B8"
                 android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/txtPermissionFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_soft_box"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:textColor="#4ADE80"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/btnOverlayPermission"
