@@ -120,7 +120,7 @@ class LockOverlayManager(private val context: Context) {
         val label = if (urgent) {
             "Locking in $timeText"
         } else {
-            "$timeText left • Wrap up soon"
+            timeText
         }
 
         if (warningView == null) {
