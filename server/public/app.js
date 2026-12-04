@@ -629,7 +629,7 @@ setInterval(() => {
     const node = document.querySelector(`[data-countdown="${tv.id}"]`);
     if (!node) continue;
     const rem = getLiveRemaining(tv);
-    node.textContent = tv.isLocked ? 'LOCKED' : tv.isPaused ? 'PAUSED' : rem > 0 ? formatDuration(rem) : 'FREE';
+    node.textContent = tv.isLocked ? 'Locked' : tv.isPaused ? 'Paused' : rem > 0 ? formatDuration(rem) : 'Unlocked';
     node.classList.toggle('is-locked-text', Boolean(tv.isLocked));
     node.classList.toggle('is-urgent', !tv.isLocked && !tv.isPaused && rem > 0 && rem <= 120);
   }
