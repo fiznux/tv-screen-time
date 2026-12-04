@@ -491,10 +491,11 @@ function renderTvs() {
         <div class="tv-card-top">
           <div>
             <h3 class="tv-name">${svgIcon(isPhone ? 'phone' : 'tv', 17)}<span>${escapeHtml(tv.name)}</span></h3>
-            <div class="tv-pills">
-              <span class="pill ${tv.isOnline ? 'online' : 'offline'}">${tv.isOnline ? '● Online' : `○ ${formatLastSeen(tv.lastSeenAt)}`}</span>
-              ${tv.isMuted ? '<span class="pill">Muted</span>' : ''}
-              ${tv.dailyLimitMinutes ? `<span class="pill">${tv.dailyLimitMinutes}m/day</span>` : ''}
+            <div class="tv-meta-line">
+              <span class="tv-status-dot ${tv.isOnline ? 'online' : ''}"></span>
+              <span>${tv.isOnline ? 'Online' : formatLastSeen(tv.lastSeenAt)}</span>
+              ${tv.isMuted ? '<span>· Muted</span>' : ''}
+              ${tv.dailyLimitMinutes ? `<span>· ${tv.dailyLimitMinutes}m/day</span>` : ''}
             </div>
           </div>
           <button class="btn-icon-more" data-action="more" data-tv="${tv.id}" aria-label="More device options" title="More options">

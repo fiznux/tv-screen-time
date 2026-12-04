@@ -1139,8 +1139,7 @@ textarea:focus {
 }
 
 .tv-card.is-locked {
-  border-color: rgba(220, 38, 38, 0.4);
-  box-shadow: 0 4px 18px rgba(220, 38, 38, 0.08);
+  border-color: var(--border);
 }
 
 .tv-card-top {
@@ -1177,19 +1176,39 @@ textarea:focus {
 .pill.locked { background: var(--danger-bg); color: var(--danger); }
 .pill.paused { background: var(--warning-bg); color: var(--warning); }
 
+.tv-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tv-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  display: inline-block;
+}
+
+.tv-status-dot.online {
+  background: #16a34a;
+}
+
 .tv-timer-box {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px;
+  padding: 10px 0 6px;
   text-align: center;
 }
 
 .tv-countdown {
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 1px;
+  letter-spacing: -0.02em;
   color: var(--text);
   transition: color 0.2s ease;
 }
@@ -1522,12 +1541,12 @@ textarea:focus {
 }
 
 .tv-controls-primary {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   gap: 8px;
 }
 
 .tv-controls-primary .btn {
+  flex: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
