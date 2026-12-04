@@ -348,13 +348,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_pill_secondary"
+                        android:background="@drawable/bg_pill_primary"
                         android:focusable="true"
-                        android:text="Skip for now →"
+                        android:text="Continue to Pair (Step 2) →"
                         android:textAllCaps="false"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

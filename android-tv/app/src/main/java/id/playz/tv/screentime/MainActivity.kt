@@ -37,7 +37,6 @@ class MainActivity : AppCompatActivity() {
     private var activePairSecret: String? = null
     private var pendingPermissionCheck: String? = null
     private var pollingPair = false
-    private var showingPermissionsOverride = false
     private var forcePermissionsStep = false
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -90,7 +89,6 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnContinueToPair)?.setOnClickListener {
             forcePermissionsStep = false
-            showingPermissionsOverride = true
             updateFlowStep()
         }
         findViewById<Button>(R.id.btnBackToPermissions)?.setOnClickListener {
@@ -102,7 +100,7 @@ class MainActivity : AppCompatActivity() {
             updateFlowStep()
         }
 
-        // Stay on Step 1 until user taps Continue/Skip if overlay wasn't granted at launch
+        // Stay on Step 1 until user taps Continue once overlay is granted
         if (store.deviceToken == null && !Settings.canDrawOverlays(this)) {
             forcePermissionsStep = true
         }
@@ -168,17 +166,17 @@ class MainActivity : AppCompatActivity() {
         val continueBtn = findViewById<Button>(R.id.btnContinueToPair)
         if (continueBtn != null) {
             if (store.deviceToken != null) {
+                continueBtn.visibility = View.VISIBLE
                 continueBtn.text = "← Back to Status"
                 continueBtn.setBackgroundResource(R.drawable.bg_pill_primary)
                 continueBtn.setTextColor(0xFFFFFFFF.toInt())
             } else if (hasOverlay) {
+                continueBtn.visibility = View.VISIBLE
                 continueBtn.text = "Continue to Pair (Step 2) →"
                 continueBtn.setBackgroundResource(R.drawable.bg_pill_primary)
                 continueBtn.setTextColor(0xFFFFFFFF.toInt())
             } else {
-                continueBtn.text = "Skip for now →"
-                continueBtn.setBackgroundResource(R.drawable.bg_pill_secondary)
-                continueBtn.setTextColor(0xFFE2E8F0.toInt())
+                continueBtn.visibility = View.GONE
             }
         }
         updateFlowStep()
@@ -190,7 +188,7 @@ class MainActivity : AppCompatActivity() {
         val perms = findViewById<LinearLayout>(R.id.panelPermissions)
 
         val isPaired = store.deviceToken != null
-        val needsOverlay = !Settings.canDrawOverlays(this) && !showingPermissionsOverride
+        val needsOverlay = !Settings.canDrawOverlays(this)
 
         when {
             forcePermissionsStep -> {
@@ -360,7 +358,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPairingPanel() {
-        showingPermissionsOverride = false
         updateFlowStep()
     }
 
