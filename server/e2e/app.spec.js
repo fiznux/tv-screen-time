@@ -259,6 +259,7 @@ test('dashboard household create, ellipsis rename/leave, and Daily Schedule togg
       ]
     }
   });
+  await expect(page.locator('.tv-card .tv-usage-today')).toHaveText('· Used 1h today');
   await page.locator('.tv-card [data-action="more"]').click();
   await page.locator('#modal-device-actions [data-sheet-action="usage"]').click();
   await expect(page.locator('#modal-device-usage')).toBeVisible();

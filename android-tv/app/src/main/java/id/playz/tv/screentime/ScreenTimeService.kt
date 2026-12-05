@@ -4,9 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -192,10 +194,7 @@ class ScreenTimeService : Service() {
                         }
                         "sleep_tv" -> {
                             mainHandler.post {
-                                val slept = ScreenCaptureManager.accessibilitySleepProvider?.invoke() == true
-                                if (!slept) {
-                                    overlay.showSleepBlackout(store.loadState().tvName)
-                                }
+                                performTvSleep(store.loadState().tvName)
                             }
                         }
                     }
@@ -257,6 +256,18 @@ class ScreenTimeService : Service() {
         mainHandler.postDelayed({ connectSocket() }, 4000L)
     }
 
+    private fun isTelevisionDevice(): Boolean {
+        val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+    }
+
+    private fun performTvSleep(tvName: String) {
+        val slept = ScreenCaptureManager.accessibilitySleepProvider?.invoke() == true
+        if (!slept) {
+            overlay.showSleepBlackout(tvName)
+        }
+    }
+
     private fun applyLockState(state: TvLockState) {
         applyMuteState(state.isMuted)
         val hasAppRules = state.guardSettingsApps || state.blockedApps.isNotEmpty() || state.appLimits.isNotEmpty()
@@ -265,6 +276,18 @@ class ScreenTimeService : Service() {
         if (state.isLocked || fgBlocked) {
             lastChimedSecond = -1
             overlay.showLock(state.tvName)
+            if (state.isLocked &&
+                isTelevisionDevice() &&
+                !LockOverlayManager.isSleepBlackoutActive &&
+                !LockOverlayManager.isPinPromptActive
+            ) {
+                val lastAt = LockOverlayManager.lastLockInteractionAt
+                if (lastAt == 0L) {
+                    LockOverlayManager.recordLockInteraction()
+                } else if (System.currentTimeMillis() - lastAt >= LOCK_INACTIVITY_SLEEP_MS) {
+                    performTvSleep(state.tvName)
+                }
+            }
         } else {
             overlay.hideLock()
             if (!state.isPaused && state.remainingSeconds in 1..120) {
@@ -357,5 +380,6 @@ class ScreenTimeService : Service() {
         const val ACTION_STATE_UPDATE = "id.playz.tv.screentime.STATE_UPDATE"
         const val EXTRA_PROJECTION_CODE = "projection_result_code"
         const val EXTRA_PROJECTION_DATA = "projection_result_data"
+        private const val LOCK_INACTIVITY_SLEEP_MS = 15 * 60_000L
     }
 }

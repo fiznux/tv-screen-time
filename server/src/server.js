@@ -160,6 +160,11 @@ async function computeLiveTvState(row, now = Date.now()) {
   }
 
   const hh = await db.prepare('SELECT parent_pin FROM households WHERE id = ?').get(row.household_id);
+  const todayDate = formatUsageDate(now, row.tz_offset_minutes);
+  const usageRow = await db.prepare(
+    'SELECT COALESCE(SUM(seconds_used), 0) AS total_seconds FROM device_app_usage WHERE tv_id = ? AND usage_date = ?'
+  ).get(row.id, todayDate);
+  const todayUsageSeconds = Number(usageRow?.total_seconds || 0);
   const rawReq = await getPendingTimeRequest(row.id);
   const pendingTimeRequest = rawReq && rawReq.expiresAt > now
     ? { requestedMinutes: rawReq.requestedMinutes, requestedAt: rawReq.requestedAt }
@@ -196,6 +201,7 @@ async function computeLiveTvState(row, now = Date.now()) {
     blockedApps: parseJsonSafe(row.blocked_apps_json, []),
     appLimits: parseJsonSafe(row.app_limits_json, {}),
     guardSettingsApps: Boolean(row.guard_settings_apps),
+    todayUsageSeconds,
     parentPin: hh?.parent_pin || '',
     serverTime: now
   };
@@ -1553,6 +1559,9 @@ app.post('/api/tv/usage', async (req, res) => {
     }
   });
   await pruneExpiredLogs(row.id, now);
+  if (count > 0) {
+    await broadcastTvState(row.id);
+  }
   res.json({ ok: true, date: usageDate, count });
 });
 

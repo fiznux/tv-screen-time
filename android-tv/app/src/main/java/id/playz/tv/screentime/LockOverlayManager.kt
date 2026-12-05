@@ -21,6 +21,9 @@ class LockOverlayManager(private val context: Context) {
 
     fun showLock(tvName: String) {
         if (isPinPromptActive || isSleepBlackoutActive) return
+        if (lastLockInteractionAt == 0L) {
+            recordLockInteraction()
+        }
         hideWarning()
         // 1. Show SYSTEM_ALERT_WINDOW overlay if granted (Play-Store-safe over Netflix/YouTube)
         if (canDrawOverlays() && overlayView == null) {
@@ -53,6 +56,7 @@ class LockOverlayManager(private val context: Context) {
                     )
                 val askBtn = view.findViewById<android.widget.Button>(R.id.btnOverlayAskMoreTime)
                 askBtn?.setOnClickListener {
+                    recordLockInteraction()
                     val token = StateStore(context).deviceToken ?: return@setOnClickListener
                     askBtn.isEnabled = false
                     askBtn.text = "Sending…"
@@ -69,6 +73,7 @@ class LockOverlayManager(private val context: Context) {
                 }
                 val pinBtn = view.findViewById<android.widget.Button>(R.id.btnOverlayPinUnlock)
                 pinBtn?.setOnClickListener {
+                    recordLockInteraction()
                     isPinPromptActive = true
                     removeOverlayViewOnly()
                     bringLockActivityToFront(tvName, openPin = true)
@@ -82,6 +87,7 @@ class LockOverlayManager(private val context: Context) {
                     view.requestFocus()
                 }
                 view.setOnKeyListener { _, keyCode, _ ->
+                    recordLockInteraction()
                     when (keyCode) {
                         KeyEvent.KEYCODE_BACK,
                         KeyEvent.KEYCODE_HOME,
@@ -91,6 +97,7 @@ class LockOverlayManager(private val context: Context) {
                     }
                 }
                 view.setOnClickListener {
+                    recordLockInteraction()
                     bringLockActivityToFront(tvName)
                 }
                 wm.addView(view, params)
@@ -220,11 +227,13 @@ class LockOverlayManager(private val context: Context) {
                     requestFocus()
                     setOnClickListener {
                         isSleepBlackoutActive = false
+                        recordLockInteraction()
                         removeOverlayViewOnly()
                         showLock(tvName)
                     }
                     setOnKeyListener { _, _, _ ->
                         isSleepBlackoutActive = false
+                        recordLockInteraction()
                         removeOverlayViewOnly()
                         showLock(tvName)
                         true
@@ -243,6 +252,7 @@ class LockOverlayManager(private val context: Context) {
     fun hideLock() {
         isPinPromptActive = false
         isSleepBlackoutActive = false
+        lastLockInteractionAt = 0L
         removeOverlayViewOnly()
         context.sendBroadcast(Intent(ACTION_UNLOCKED).setPackage(context.packageName))
     }
@@ -253,5 +263,11 @@ class LockOverlayManager(private val context: Context) {
         var isPinPromptActive = false
         @Volatile
         var isSleepBlackoutActive = false
+        @Volatile
+        var lastLockInteractionAt = 0L
+
+        fun recordLockInteraction() {
+            lastLockInteractionAt = System.currentTimeMillis()
+        }
     }
 }

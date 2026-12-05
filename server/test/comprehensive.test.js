@@ -638,6 +638,11 @@ test('app usage breakdown stores daily usage, keeps 7 days, and prunes older tha
   assert.equal(upRes.status, 200);
   assert.equal(upRes.data.count, 2);
 
+  // Household state exposes todayUsageSeconds for the device card
+  const hhState = await api('/api/households/usage-home', { token: parent });
+  assert.equal(hhState.status, 200);
+  assert.equal(hhState.data.tvs[0].todayUsageSeconds, 3600);
+
   // Free plan blocks app usage breakdown, app-rules GET, and app_rules control
   const freeUsageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
   assert.equal(freeUsageRes.status, 403);

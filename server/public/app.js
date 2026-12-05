@@ -471,6 +471,16 @@ function updatePartnerShareVisibility() {
   card.classList.toggle('hidden', !show);
 }
 
+function formatUsageSummary(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds || 0)));
+  if (s < 60) return '<1m';
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
 function renderTvs() {
   const grid = el('tv-grid');
   const empty = el('tv-empty');
@@ -519,6 +529,7 @@ function renderTvs() {
                 <span>${tv.isOnline ? 'Online' : formatLastSeen(tv.lastSeenAt)}</span>
                 ${tv.isMuted ? '<span>· Muted</span>' : ''}
                 ${tv.dailyLimitMinutes ? `<span>· ${tv.dailyLimitMinutes}m/day</span>` : ''}
+                ${Number(tv.todayUsageSeconds || 0) > 0 ? `<span class="tv-usage-today">· Used ${formatUsageSummary(tv.todayUsageSeconds)} today</span>` : ''}
               </div>
             </div>
           </div>
