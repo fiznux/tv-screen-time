@@ -85,9 +85,18 @@ db.exec(`
     last_screenshot_data TEXT,
     last_screenshot_at INTEGER,
     daily_limit_minutes INTEGER,
+    weekend_limit_minutes INTEGER,
     daily_reset_hour INTEGER NOT NULL DEFAULT 6,
     tz_offset_minutes INTEGER NOT NULL DEFAULT 420,
     last_daily_reset_key TEXT,
+    bedtime_enabled INTEGER NOT NULL DEFAULT 0,
+    bedtime_start_hour INTEGER NOT NULL DEFAULT 21,
+    bedtime_end_hour INTEGER NOT NULL DEFAULT 6,
+    bedtime_active INTEGER NOT NULL DEFAULT 0,
+    last_bedtime_key TEXT,
+    blocked_apps_json TEXT NOT NULL DEFAULT '[]',
+    app_limits_json TEXT NOT NULL DEFAULT '{}',
+    guard_settings_apps INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
   );
@@ -182,9 +191,18 @@ try { db.exec("ALTER TABLE households ADD COLUMN plan TEXT NOT NULL DEFAULT 'fre
 try { db.exec("ALTER TABLE households ADD COLUMN plan_expires_at INTEGER"); } catch {}
 try { db.exec("ALTER TABLE households ADD COLUMN parent_pin TEXT"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_limit_minutes INTEGER"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN weekend_limit_minutes INTEGER"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN daily_reset_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN tz_offset_minutes INTEGER NOT NULL DEFAULT 420"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN last_daily_reset_key TEXT"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN bedtime_enabled INTEGER NOT NULL DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN bedtime_start_hour INTEGER NOT NULL DEFAULT 21"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN bedtime_end_hour INTEGER NOT NULL DEFAULT 6"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN bedtime_active INTEGER NOT NULL DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN last_bedtime_key TEXT"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN blocked_apps_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN app_limits_json TEXT NOT NULL DEFAULT '{}'"); } catch {}
+try { db.exec("ALTER TABLE tvs ADD COLUMN guard_settings_apps INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE tvs ADD COLUMN auto_paused INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE pairing_codes ADD COLUMN pair_secret TEXT"); } catch {}

@@ -90,6 +90,16 @@ const ephemeralScreenshots = new Map(); // Map<tvId, { imageDataUrl: string, cap
 const EPHEMERAL_SCREENSHOT_TTL_MS = 30_000;
 const LAST_SEEN_DEBOUNCE_MS = 60_000;
 
+function parseJsonSafe(raw, fallback) {
+  if (!raw || typeof raw !== 'string') return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function computeLiveTvState(row, now = Date.now()) {
   let remainingSeconds = Number(row.remaining_seconds || 0);
   let isLocked = Boolean(row.is_locked);
@@ -129,9 +139,17 @@ function computeLiveTvState(row, now = Date.now()) {
     enforcementMode: row.enforcement_mode || 'overlay',
     lastScreenshotAt: row.last_screenshot_at || null,
     dailyLimitMinutes: row.daily_limit_minutes || null,
+    weekendLimitMinutes: row.weekend_limit_minutes || null,
     pendingTimeRequest,
     dailyResetHour: row.daily_reset_hour ?? 6,
     tzOffsetMinutes: row.tz_offset_minutes ?? 420,
+    bedtimeEnabled: Boolean(row.bedtime_enabled),
+    bedtimeStartHour: row.bedtime_start_hour ?? 21,
+    bedtimeEndHour: row.bedtime_end_hour ?? 6,
+    isBedtimeLocked: Boolean(row.bedtime_active),
+    blockedApps: parseJsonSafe(row.blocked_apps_json, []),
+    appLimits: parseJsonSafe(row.app_limits_json, {}),
+    guardSettingsApps: Boolean(row.guard_settings_apps),
     parentPin: hh?.parent_pin || '',
     serverTime: now
   };
@@ -149,13 +167,39 @@ function getLocalScheduleKey(nowMs, tzOffsetMinutes = 420, resetHour = 6) {
   return `${y}-${m}-${day}`;
 }
 
+function isWeekendLocal(nowMs, tzOffsetMinutes = 420) {
+  const localMs = nowMs + Number(tzOffsetMinutes || 0) * 60_000;
+  const day = new Date(localMs).getUTCDay();
+  return day === 0 || day === 6;
+}
+
+function getDailyAllowanceForNow(row, nowMs = Date.now()) {
+  if (isWeekendLocal(nowMs, row.tz_offset_minutes) && Number(row.weekend_limit_minutes) > 0) {
+    return Number(row.weekend_limit_minutes);
+  }
+  return row.daily_limit_minutes ? Number(row.daily_limit_minutes) : null;
+}
+
+function isBedtimeNow(nowMs, tzOffsetMinutes = 420, startHour = 21, endHour = 6) {
+  const start = Number(startHour);
+  const end = Number(endHour);
+  if (start === end) return false;
+  const localMs = nowMs + Number(tzOffsetMinutes || 0) * 60_000;
+  const hour = new Date(localMs).getUTCHours();
+  if (start < end) {
+    return hour >= start && hour < end;
+  }
+  return hour >= start || hour < end;
+}
+
 function isTvActiveNow(row) {
   return (Boolean(row.is_online) || (tvConnections.get(row.id)?.size || 0) > 0) && Boolean(row.is_awake);
 }
 
 function applyDailyResets(now = Date.now()) {
   const scheduled = db.prepare(`
-    SELECT id, daily_limit_minutes, daily_reset_hour, tz_offset_minutes, last_daily_reset_key, is_online, is_awake
+    SELECT id, daily_limit_minutes, weekend_limit_minutes, daily_reset_hour, tz_offset_minutes,
+           last_daily_reset_key, bedtime_enabled, bedtime_start_hour, bedtime_end_hour, is_online, is_awake
     FROM tvs
     WHERE daily_limit_minutes IS NOT NULL AND daily_limit_minutes > 0
   `).all();
@@ -163,18 +207,93 @@ function applyDailyResets(now = Date.now()) {
   for (const row of scheduled) {
     const key = getLocalScheduleKey(now, row.tz_offset_minutes, row.daily_reset_hour);
     if (row.last_daily_reset_key !== key) {
-      const secs = Math.round(row.daily_limit_minutes * 60);
+      const allowanceMins = getDailyAllowanceForNow(row, now);
+      const secs = Math.round(allowanceMins * 60);
+      const inBedtime = Boolean(row.bedtime_enabled) && isBedtimeNow(now, row.tz_offset_minutes, row.bedtime_start_hour, row.bedtime_end_hour);
+      if (inBedtime) {
+        const bedtimeKey = getLocalScheduleKey(now, row.tz_offset_minutes, row.bedtime_end_hour);
+        db.prepare(`
+          UPDATE tvs
+          SET is_locked = 1,
+              is_paused = 0,
+              auto_paused = 1,
+              bedtime_active = 1,
+              last_bedtime_key = ?,
+              remaining_seconds = ?,
+              timer_ends_at = NULL,
+              last_daily_reset_key = ?
+          WHERE id = ?
+        `).run(bedtimeKey, secs, key, row.id);
+      } else {
+        const isActive = isTvActiveNow(row);
+        db.prepare(`
+          UPDATE tvs
+          SET is_locked = 0,
+              is_paused = 0,
+              auto_paused = ?,
+              bedtime_active = 0,
+              remaining_seconds = ?,
+              timer_ends_at = ?,
+              last_daily_reset_key = ?
+          WHERE id = ?
+        `).run(isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, key, row.id);
+      }
+      broadcastTvState(row.id);
+    }
+  }
+}
+
+function applyBedtimeChecks(now = Date.now()) {
+  const rows = db.prepare(`
+    SELECT * FROM tvs WHERE bedtime_enabled = 1
+  `).all();
+
+  for (const row of rows) {
+    const inBedtime = isBedtimeNow(now, row.tz_offset_minutes, row.bedtime_start_hour, row.bedtime_end_hour);
+    const bedtimeKey = getLocalScheduleKey(now, row.tz_offset_minutes, row.bedtime_end_hour);
+
+    if (inBedtime && !row.bedtime_active && row.last_bedtime_key !== bedtimeKey) {
+      const live = computeLiveTvState(row, now);
+      db.prepare(`
+        UPDATE tvs
+        SET is_locked = 1,
+            is_paused = 0,
+            auto_paused = ?,
+            bedtime_active = 1,
+            last_bedtime_key = ?,
+            remaining_seconds = ?,
+            timer_ends_at = NULL
+        WHERE id = ?
+      `).run(live.remainingSeconds > 0 ? 1 : 0, bedtimeKey, live.remainingSeconds, row.id);
+      logDeviceAction({
+        tvId: row.id,
+        householdId: row.household_id,
+        actorName: 'Schedule',
+        action: 'bedtime_lock',
+        detail: 'locked for bedtime',
+        now
+      });
+      broadcastTvState(row.id);
+    } else if (!inBedtime && row.bedtime_active) {
       const isActive = isTvActiveNow(row);
+      const secs = Number(row.remaining_seconds || 0);
       db.prepare(`
         UPDATE tvs
         SET is_locked = 0,
             is_paused = 0,
+            bedtime_active = 0,
             auto_paused = ?,
-            remaining_seconds = ?,
-            timer_ends_at = ?,
-            last_daily_reset_key = ?
+            timer_ends_at = ?
         WHERE id = ?
-      `).run(isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, key, row.id);
+      `).run(secs > 0 && !isActive ? 1 : 0, secs > 0 && isActive ? now + secs * 1000 : null, row.id);
+      logDeviceAction({
+        tvId: row.id,
+        householdId: row.household_id,
+        actorName: 'Schedule',
+        action: 'bedtime_unlock',
+        detail: 'unlocked after bedtime',
+        now
+      });
       broadcastTvState(row.id);
     }
   }
@@ -811,7 +930,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     const isActive = isTvActiveNow(row);
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, is_paused = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, is_paused = 0, bedtime_active = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, row.id);
     logDetail = `gave +${minutes}m`;
@@ -825,7 +944,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     const nextEndsAt = isActive ? now + nextRemaining * 1000 : null;
     db.prepare(`
       UPDATE tvs
-      SET is_locked = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
+      SET is_locked = 0, bedtime_active = 0, auto_paused = ?, remaining_seconds = ?, timer_ends_at = ?
       WHERE id = ?
     `).run(autoPaused, nextRemaining, nextEndsAt, row.id);
     logDetail = `gave +${minutes}m`;
@@ -854,7 +973,7 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   } else if (action === 'unlock') {
     pendingTimeRequests.delete(row.id);
     db.prepare(`
-      UPDATE tvs SET is_locked = 0, is_paused = 0, auto_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
+      UPDATE tvs SET is_locked = 0, is_paused = 0, bedtime_active = 0, auto_paused = 0, remaining_seconds = 0, timer_ends_at = NULL WHERE id = ?
     `).run(row.id);
     logDetail = 'unlocked device';
   } else if (action === 'mute' || action === 'unmute') {
@@ -881,33 +1000,125 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
     logDetail = `renamed to ${newName}`;
   } else if (action === 'schedule') {
     const rawLimit = req.body?.dailyLimitMinutes;
-    if (rawLimit === null || rawLimit === '' || Number(rawLimit) <= 0) {
+    const hasDaily = rawLimit !== null && rawLimit !== undefined && rawLimit !== '' && Number(rawLimit) > 0;
+    const rawWeekend = req.body?.weekendLimitMinutes;
+    const hasWeekend = hasDaily && rawWeekend !== null && rawWeekend !== undefined && rawWeekend !== '' && Number(rawWeekend) > 0;
+    const resetHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.resetHour ?? row.daily_reset_hour ?? 6))));
+    const tzOffset = Math.max(-720, Math.min(840, Math.round(Number(req.body?.tzOffsetMinutes ?? row.tz_offset_minutes ?? 420))));
+    const bedtimeEnabled = req.body?.bedtimeEnabled ? 1 : 0;
+    const bedtimeStartHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.bedtimeStartHour ?? row.bedtime_start_hour ?? 21))));
+    const bedtimeEndHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.bedtimeEndHour ?? row.bedtime_end_hour ?? 6))));
+    const inBedtime = Boolean(bedtimeEnabled) && isBedtimeNow(now, tzOffset, bedtimeStartHour, bedtimeEndHour);
+    const bedtimeKey = inBedtime ? getLocalScheduleKey(now, tzOffset, bedtimeEndHour) : null;
+
+    if (!hasDaily) {
       db.prepare(`
-        UPDATE tvs SET daily_limit_minutes = NULL, last_daily_reset_key = NULL WHERE id = ?
-      `).run(row.id);
-      logDetail = 'cleared daily limit';
+        UPDATE tvs
+        SET daily_limit_minutes = NULL,
+            weekend_limit_minutes = NULL,
+            last_daily_reset_key = NULL,
+            tz_offset_minutes = ?,
+            bedtime_enabled = ?,
+            bedtime_start_hour = ?,
+            bedtime_end_hour = ?,
+            bedtime_active = ?,
+            last_bedtime_key = ?,
+            is_locked = CASE WHEN ? = 1 THEN 1 ELSE is_locked END,
+            is_paused = CASE WHEN ? = 1 THEN 0 ELSE is_paused END,
+            timer_ends_at = CASE WHEN ? = 1 THEN NULL ELSE timer_ends_at END
+        WHERE id = ?
+      `).run(
+        tzOffset,
+        bedtimeEnabled,
+        bedtimeStartHour,
+        bedtimeEndHour,
+        inBedtime ? 1 : 0,
+        bedtimeKey,
+        inBedtime ? 1 : 0,
+        inBedtime ? 1 : 0,
+        inBedtime ? 1 : 0,
+        row.id
+      );
+      logDetail = bedtimeEnabled ? `set bedtime ${bedtimeStartHour}:00-${bedtimeEndHour}:00` : 'cleared daily limit';
     } else {
       const limitMins = Math.max(1, Math.min(720, Math.round(Number(rawLimit))));
-      const resetHour = Math.max(0, Math.min(23, Math.round(Number(req.body?.resetHour ?? 6))));
-      const tzOffset = Math.max(-720, Math.min(840, Math.round(Number(req.body?.tzOffsetMinutes ?? 420))));
+      const weekendMins = hasWeekend ? Math.max(1, Math.min(720, Math.round(Number(rawWeekend)))) : null;
+      const allowanceNow = isWeekendLocal(now, tzOffset) && weekendMins ? weekendMins : limitMins;
       const key = getLocalScheduleKey(now, tzOffset, resetHour);
-      const secs = limitMins * 60;
+      const secs = allowanceNow * 60;
       const isActive = isTvActiveNow(row);
       db.prepare(`
         UPDATE tvs
         SET daily_limit_minutes = ?,
+            weekend_limit_minutes = ?,
             daily_reset_hour = ?,
             tz_offset_minutes = ?,
             last_daily_reset_key = ?,
-            is_locked = 0,
+            bedtime_enabled = ?,
+            bedtime_start_hour = ?,
+            bedtime_end_hour = ?,
+            bedtime_active = ?,
+            last_bedtime_key = ?,
+            is_locked = ?,
             is_paused = 0,
             auto_paused = ?,
             remaining_seconds = ?,
             timer_ends_at = ?
         WHERE id = ?
-      `).run(limitMins, resetHour, tzOffset, key, isActive ? 0 : 1, secs, isActive ? now + secs * 1000 : null, row.id);
-      logDetail = `set ${limitMins}m daily limit`;
+      `).run(
+        limitMins,
+        weekendMins,
+        resetHour,
+        tzOffset,
+        key,
+        bedtimeEnabled,
+        bedtimeStartHour,
+        bedtimeEndHour,
+        inBedtime ? 1 : 0,
+        bedtimeKey,
+        inBedtime ? 1 : 0,
+        inBedtime || !isActive ? 1 : 0,
+        secs,
+        !inBedtime && isActive ? now + secs * 1000 : null,
+        row.id
+      );
+      logDetail = weekendMins
+        ? `set ${limitMins}m weekday / ${weekendMins}m weekend`
+        : `set ${limitMins}m daily limit`;
     }
+  } else if (action === 'app_rules') {
+    if (!isLifetimePlan(row.household_plan)) {
+      return sendUpgradeRequired(res, 'Per-app blocking & limits require Family Lifetime.');
+    }
+    const rawBlocked = Array.isArray(req.body?.blockedApps) ? req.body.blockedApps : [];
+    const blockedApps = Array.from(
+      new Set(
+        rawBlocked
+          .map((p) => String(p || '').trim().slice(0, 120))
+          .filter((p) => /^[a-zA-Z0-9._-]+$/.test(p))
+      )
+    ).slice(0, 50);
+
+    const rawLimits = req.body?.appLimits && typeof req.body.appLimits === 'object' ? req.body.appLimits : {};
+    const appLimits = {};
+    for (const [pkg, mins] of Object.entries(rawLimits)) {
+      const cleanPkg = String(pkg || '').trim().slice(0, 120);
+      const n = Math.round(Number(mins));
+      if (/^[a-zA-Z0-9._-]+$/.test(cleanPkg) && Number.isFinite(n) && n >= 1 && n <= 720) {
+        appLimits[cleanPkg] = n;
+      }
+      if (Object.keys(appLimits).length >= 50) break;
+    }
+
+    const guardSettingsApps = req.body?.guardSettingsApps ? 1 : 0;
+    db.prepare(`
+      UPDATE tvs
+      SET blocked_apps_json = ?,
+          app_limits_json = ?,
+          guard_settings_apps = ?
+      WHERE id = ?
+    `).run(JSON.stringify(blockedApps), JSON.stringify(appLimits), guardSettingsApps, row.id);
+    logDetail = `updated app rules (${blockedApps.length} blocked, ${Object.keys(appLimits).length} limited)`;
   } else {
     return res.status(400).json({ error: `Unknown action: ${action}` });
   }
@@ -919,6 +1130,33 @@ app.post('/api/tvs/:id/control', requireAuth, (req, res) => {
   broadcastTvState(row.id);
   const updated = computeLiveTvState(db.prepare('SELECT * FROM tvs WHERE id = ?').get(row.id));
   res.json({ tv: updated });
+});
+
+app.get('/api/tvs/:id/app-rules', requireAuth, (req, res) => {
+  const row = getTvForUser(req.params.id, req.user.uid);
+  if (!row) {
+    return res.status(404).json({ error: 'Device not found' });
+  }
+  if (!isLifetimePlan(row.household_plan)) {
+    return sendUpgradeRequired(res, 'Per-app blocking & limits require Family Lifetime.');
+  }
+  const knownApps = db.prepare(`
+    SELECT package_name AS packageName,
+           MAX(app_name) AS appName,
+           MAX(seconds_used) AS secondsUsed
+    FROM device_app_usage
+    WHERE tv_id = ?
+    GROUP BY package_name
+    ORDER BY secondsUsed DESC
+    LIMIT 40
+  `).all(row.id);
+
+  res.json({
+    blockedApps: parseJsonSafe(row.blocked_apps_json, []),
+    appLimits: parseJsonSafe(row.app_limits_json, {}),
+    guardSettingsApps: Boolean(row.guard_settings_apps),
+    knownApps
+  });
 });
 
 app.get('/api/tvs/:id/logs', requireAuth, (req, res) => {
@@ -1996,10 +2234,12 @@ setInterval(() => {
   }
 }, 1000).unref();
 
-// Daily scheduled reset check every 30s: auto-unlocks & refills daily allowance at resetHour
+// Daily scheduled reset & bedtime check every 30s
 setInterval(() => {
+  const now = Date.now();
   try {
-    applyDailyResets(Date.now());
+    applyDailyResets(now);
+    applyBedtimeChecks(now);
   } catch {}
 }, 30_000).unref();
 
@@ -2048,4 +2288,4 @@ if (process.env.NODE_ENV !== 'test') {
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-export { app, server };
+export { app, server, applyDailyResets, applyBedtimeChecks };

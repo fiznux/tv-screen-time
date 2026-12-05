@@ -62,7 +62,7 @@ class ScreenTimeAccessibilityService : AccessibilityService() {
         if (pkg == packageName) return
 
         val state = StateStore(this).loadState()
-        if (state.isLocked) {
+        if (state.isLocked || AppUsageTracker.isPackageBlockedNow(this, state, pkg)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
             }

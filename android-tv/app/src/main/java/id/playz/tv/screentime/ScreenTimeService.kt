@@ -259,7 +259,10 @@ class ScreenTimeService : Service() {
 
     private fun applyLockState(state: TvLockState) {
         applyMuteState(state.isMuted)
-        if (state.isLocked) {
+        val hasAppRules = state.guardSettingsApps || state.blockedApps.isNotEmpty() || state.appLimits.isNotEmpty()
+        val fgBlocked = !state.isLocked && hasAppRules &&
+            AppUsageTracker.isPackageBlockedNow(this, state, AppUsageTracker.getForegroundPackage(this))
+        if (state.isLocked || fgBlocked) {
             lastChimedSecond = -1
             overlay.showLock(state.tvName)
         } else {

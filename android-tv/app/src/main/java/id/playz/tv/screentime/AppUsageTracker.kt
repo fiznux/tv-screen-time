@@ -1,6 +1,7 @@
 package id.playz.tv.screentime
 
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -82,6 +83,63 @@ object AppUsageTracker {
             }
             .sortedByDescending { it.secondsUsed }
             .take(15)
+    }
+
+    private val SETTINGS_GUARD_PACKAGES = setOf(
+        "com.android.settings",
+        "com.android.tv.settings",
+        "com.android.vending",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller"
+    )
+
+    fun getForegroundPackage(context: Context): String? {
+        if (!hasUsagePermission(context)) return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val endMs = System.currentTimeMillis()
+        val startMs = endMs - 10_000L
+        val events = usm.queryEvents(startMs, endMs) ?: return null
+        val event = UsageEvents.Event()
+        var latestPkg: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            @Suppress("DEPRECATION")
+            val isResume = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            if (isResume && !event.packageName.isNullOrBlank()) {
+                latestPkg = event.packageName
+            }
+        }
+        return latestPkg
+    }
+
+    fun getPackageSecondsToday(context: Context, packageName: String): Int {
+        if (!hasUsagePermission(context)) return 0
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, cal.timeInMillis, System.currentTimeMillis())
+            ?: return 0
+        var totalMs = 0L
+        for (item in stats) {
+            if (item.packageName == packageName) {
+                totalMs += item.totalTimeInForeground
+            }
+        }
+        return (totalMs / 1000L).toInt()
+    }
+
+    fun isPackageBlockedNow(context: Context, state: TvLockState, packageName: String?): Boolean {
+        if (packageName.isNullOrBlank() || packageName == context.packageName) return false
+        if (state.guardSettingsApps && packageName in SETTINGS_GUARD_PACKAGES) return true
+        if (packageName in state.blockedApps) return true
+        val limitMin = state.appLimits[packageName] ?: return false
+        if (limitMin <= 0) return false
+        return getPackageSecondsToday(context, packageName) >= limitMin * 60
     }
 
     private fun resolveAppLabel(pm: PackageManager, packageName: String): String {

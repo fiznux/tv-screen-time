@@ -421,6 +421,18 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><polyline points="9 18 15 12 9 6"/></svg>
           </span>
         </button>
+        <button type="button" class="sheet-group-row" data-sheet-action="app-rules">
+          <span class="sheet-action-left">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>App Rules &amp; Guard</span>
+          </span>
+          <span class="sheet-action-right">
+            <span class="feature-lock-badge hidden" data-lifetime-lock aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
         <button type="button" class="sheet-group-row" data-sheet-action="logs">
           <span class="sheet-action-left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
@@ -759,6 +771,49 @@
               <div id="schedule-reset-wheel" class="ios-wheel-scroll" role="listbox" aria-label="Reset hour"></div>
             </div>
           </div>
+
+          <label class="switch-row switch-row-compact" for="toggle-weekend-limit">
+            <div>
+              <span class="switch-row-title">Different Weekend Limit</span>
+              <span class="switch-row-sub">Set extra minutes on Sat &amp; Sun</span>
+            </div>
+            <span class="ios-switch">
+              <input id="toggle-weekend-limit" type="checkbox" role="switch" />
+              <span class="ios-switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <div id="weekend-limit-wrap" class="schedule-weekend-row hidden">
+            <span>Weekend Allowance (Sat–Sun)</span>
+            <div class="schedule-weekend-input-wrap">
+              <input id="input-weekend-minutes" type="number" min="1" max="720" value="90" inputmode="numeric" aria-label="Weekend allowance in minutes" />
+              <span class="muted" style="font-size:12px;">min / day</span>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" style="margin:4px 0;" />
+
+        <label class="switch-row" for="toggle-bedtime-enabled">
+          <div>
+            <span class="switch-row-title">Bedtime / Quiet Hours</span>
+            <span id="bedtime-toggle-status" class="switch-row-sub">Off · No automatic bedtime lock</span>
+          </div>
+          <span class="ios-switch">
+            <input id="toggle-bedtime-enabled" type="checkbox" role="switch" />
+            <span class="ios-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div id="bedtime-fields" class="bedtime-fields hidden">
+          <label class="field">
+            <span>Lock From</span>
+            <select id="select-bedtime-start" class="household-select"></select>
+          </label>
+          <label class="field">
+            <span>Unlock At</span>
+            <select id="select-bedtime-end" class="household-select"></select>
+          </label>
         </div>
 
         <div id="schedule-feedback" class="inline-feedback hidden" role="alert"></div>
@@ -795,6 +850,41 @@
         <div class="contact-success hidden" data-contact-success>
           ✅ Message sent! We'll reply to your email shortly.
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: App Rules & Settings Guard -->
+  <div id="modal-app-rules" class="modal hidden">
+    <div class="modal-card modal-screenshot-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="app-rules-title">App Rules &amp; Guard</h3>
+          <span class="muted" style="font-size:12px;">Block specific apps or set per-app daily limits</span>
+        </div>
+        <button type="button" class="btn-close" data-close="modal-app-rules">✕</button>
+      </div>
+      <form id="form-app-rules" class="stack-form">
+        <label class="switch-row" for="toggle-guard-settings">
+          <div>
+            <span class="switch-row-title">Settings &amp; Play Store Guard</span>
+            <span class="switch-row-sub">Block Android Settings &amp; Play Store to prevent tampering</span>
+          </div>
+          <span class="ios-switch">
+            <input id="toggle-guard-settings" type="checkbox" role="switch" />
+            <span class="ios-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div id="app-rules-list" class="app-rules-list"></div>
+
+        <div class="inline-action-row">
+          <input id="input-add-rule-pkg" type="text" placeholder="Package name (e.g. com.roblox.client)" maxlength="120" />
+          <button id="btn-add-rule-pkg" type="button" class="btn btn-ghost">Add App</button>
+        </div>
+
+        <div id="app-rules-feedback" class="inline-feedback hidden" role="alert"></div>
+        <button type="submit" class="btn btn-primary btn-block">Save App Rules</button>
       </form>
     </div>
   </div>

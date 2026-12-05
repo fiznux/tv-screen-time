@@ -199,7 +199,39 @@ class TvApiClient {
             val name = obj.optString("name", obj.optString("tvName", "Living Room TV"))
             val pin = obj.optString("parentPin", "")
             val isMuted = obj.optBoolean("isMuted", false)
-            return TvLockState(isLocked, isPaused, rem, endsAt, name, pin, isMuted)
+            val blockedArr = obj.optJSONArray("blockedApps")
+            val blockedApps = if (blockedArr != null) {
+                buildSet {
+                    for (i in 0 until blockedArr.length()) {
+                        val p = blockedArr.optString(i, "").trim()
+                        if (p.isNotEmpty()) add(p)
+                    }
+                }
+            } else emptySet()
+            val limitsObj = obj.optJSONObject("appLimits")
+            val appLimits = if (limitsObj != null) {
+                buildMap {
+                    val keys = limitsObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = limitsObj.optInt(k, 0)
+                        if (k.isNotBlank() && v > 0) put(k, v)
+                    }
+                }
+            } else emptyMap()
+            val guardSettingsApps = obj.optBoolean("guardSettingsApps", false)
+            return TvLockState(
+                isLocked = isLocked,
+                isPaused = isPaused,
+                remainingSeconds = rem,
+                timerEndsAt = endsAt,
+                tvName = name,
+                parentPin = pin,
+                isMuted = isMuted,
+                blockedApps = blockedApps,
+                appLimits = appLimits,
+                guardSettingsApps = guardSettingsApps
+            )
         }
     }
 }

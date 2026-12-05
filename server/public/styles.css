@@ -555,6 +555,73 @@ body.is-landing .topbar {
   gap: 16px;
 }
 
+.wa-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.wa-pillar-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 4px 16px rgba(17, 27, 33, 0.04);
+}
+
+.wa-pillar-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.wa-pillar-head .feat-svg {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+.wa-pillar-head h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: var(--text);
+}
+
+.wa-pillar-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.wa-pillar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  padding-top: 14px;
+}
+
+.wa-pillar-list li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.wa-pillar-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #008069;
+  font-weight: 800;
+}
+
 .wa-step-card,
 .wa-feature-card {
   background: #ffffff;
@@ -3271,6 +3338,121 @@ textarea:focus {
   flex: 1;
 }
 
+.schedule-weekend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.schedule-weekend-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.schedule-weekend-input-wrap input {
+  width: 72px;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-weight: 700;
+}
+
+.bedtime-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bedtime-fields .household-select {
+  max-width: 100%;
+  width: 100%;
+  min-height: 42px;
+}
+
+.app-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.app-rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.app-rule-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.app-rule-name {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-rule-pkg {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-rule-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.app-rule-limit-input {
+  width: 64px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.app-rule-block-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-rule-block-btn.is-blocked {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.3);
+}
+
 .checkout-reason-banner {
   background: rgba(0, 168, 132, 0.1);
   border: 1px solid rgba(0, 168, 132, 0.28);
@@ -3315,6 +3497,7 @@ textarea:focus {
   .wa-hero,
   .wa-steps-grid,
   .wa-features-grid,
+  .wa-pillars-grid,
   .setup-guides-grid,
   .pricing-grid,
   .wa-contact-card {

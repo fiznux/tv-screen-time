@@ -498,7 +498,7 @@ function renderTvs() {
     const isPhone = tv.deviceType === 'phone';
     const rem = getLiveRemaining(tv);
     const statusLabel = tv.isLocked
-      ? 'Locked'
+      ? (tv.isBedtimeLocked ? '🌙 Bedtime' : 'Locked')
       : tv.isPaused
         ? 'Paused'
         : rem > 0
@@ -1935,6 +1935,10 @@ async function handleTvAction(action, tvId) {
       openScheduleModal(tvId);
       return;
     }
+    if (action === 'app-rules') {
+      await openAppRulesModal(tvId);
+      return;
+    }
     if (action === 'custom') {
       customTimerTvId = tvId;
       el('modal-custom-timer').classList.remove('hidden');
@@ -2000,6 +2004,7 @@ el('tv-grid').addEventListener('click', (e) => {
 const LIFETIME_SHEET_REASONS = {
   screenshot: 'Live Screen preview is a Family Lifetime feature. Upgrade once to view live TV & phone screens.',
   usage: '7-Day App Usage breakdown is a Family Lifetime feature. Upgrade once to see which apps kids watch.',
+  'app-rules': 'Per-app blocking, daily app limits & Settings Guard are Family Lifetime features. Upgrade once to control individual apps.',
   logs: '7-Day Activity Log is a Family Lifetime feature. Upgrade once to view full household activity history.'
 };
 
@@ -2269,6 +2274,126 @@ el('btn-sync-pin')?.addEventListener('click', async () => {
   }
 });
 
+let activeAppRulesTvId = null;
+let appRulesState = { blocked: new Set(), limits: {}, knownApps: [] };
+
+function renderAppRulesList() {
+  const listEl = el('app-rules-list');
+  if (!listEl) return;
+  const byPkg = new Map();
+  for (const app of appRulesState.knownApps) {
+    byPkg.set(app.packageName, app.appName || app.packageName);
+  }
+  for (const pkg of appRulesState.blocked) {
+    if (!byPkg.has(pkg)) byPkg.set(pkg, pkg);
+  }
+  for (const pkg of Object.keys(appRulesState.limits)) {
+    if (!byPkg.has(pkg)) byPkg.set(pkg, pkg);
+  }
+  if (byPkg.size === 0) {
+    listEl.innerHTML = '<div class="muted" style="font-size:13px;padding:8px 0;">No apps detected yet. Enable Usage Access on the device or add a package name below.</div>';
+    return;
+  }
+  listEl.innerHTML = Array.from(byPkg.entries()).map(([pkg, name]) => {
+    const isBlocked = appRulesState.blocked.has(pkg);
+    const limitVal = appRulesState.limits[pkg] || '';
+    return `
+      <div class="app-rule-row" data-rule-pkg="${escapeHtml(pkg)}">
+        <div class="app-rule-meta">
+          <div class="app-rule-name">${escapeHtml(name)}</div>
+          <div class="app-rule-pkg">${escapeHtml(pkg)}</div>
+        </div>
+        <div class="app-rule-controls">
+          <input type="number" class="app-rule-limit-input" min="1" max="720" placeholder="min/d" value="${escapeHtml(String(limitVal))}" ${isBlocked ? 'disabled' : ''} aria-label="Daily limit in minutes for ${escapeHtml(name)}" />
+          <button type="button" class="app-rule-block-btn ${isBlocked ? 'is-blocked' : ''}" data-toggle-block-pkg="${escapeHtml(pkg)}">
+            ${isBlocked ? 'Blocked' : 'Allowed'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function openAppRulesModal(tvId) {
+  activeAppRulesTvId = tvId;
+  const tv = tvs.find((t) => t.id === tvId);
+  if (el('app-rules-title')) el('app-rules-title').textContent = `App Rules — ${tv?.name || 'Device'}`;
+  setFeedback('app-rules-feedback', '');
+  el('modal-app-rules')?.classList.remove('hidden');
+  if (el('app-rules-list')) {
+    el('app-rules-list').innerHTML = '<div class="muted" style="font-size:13px;padding:8px 0;">Loading apps…</div>';
+  }
+  const res = await api(`/api/tvs/${encodeURIComponent(tvId)}/app-rules`);
+  appRulesState = {
+    blocked: new Set(res.blockedApps || []),
+    limits: { ...(res.appLimits || {}) },
+    knownApps: res.knownApps || []
+  };
+  if (el('toggle-guard-settings')) el('toggle-guard-settings').checked = Boolean(res.guardSettingsApps);
+  renderAppRulesList();
+}
+
+el('app-rules-list')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-toggle-block-pkg]');
+  if (!btn) return;
+  const pkg = btn.dataset.toggleBlockPkg;
+  if (appRulesState.blocked.has(pkg)) appRulesState.blocked.delete(pkg);
+  else appRulesState.blocked.add(pkg);
+  renderAppRulesList();
+});
+
+el('app-rules-list')?.addEventListener('input', (e) => {
+  const input = e.target.closest('.app-rule-limit-input');
+  const row = e.target.closest('[data-rule-pkg]');
+  if (!input || !row) return;
+  const pkg = row.dataset.rulePkg;
+  const val = Number(input.value);
+  if (Number.isFinite(val) && val > 0) appRulesState.limits[pkg] = Math.round(val);
+  else delete appRulesState.limits[pkg];
+});
+
+el('btn-add-rule-pkg')?.addEventListener('click', () => {
+  const input = el('input-add-rule-pkg');
+  const pkg = String(input?.value || '').trim();
+  if (!/^[a-zA-Z0-9._-]+$/.test(pkg)) {
+    setFeedback('app-rules-feedback', 'Enter a valid Android package name (e.g. com.roblox.client)', 'error');
+    return;
+  }
+  setFeedback('app-rules-feedback', '');
+  if (!appRulesState.knownApps.some((a) => a.packageName === pkg)) {
+    appRulesState.knownApps.unshift({ packageName: pkg, appName: pkg, secondsUsed: 0 });
+  }
+  appRulesState.blocked.add(pkg);
+  if (input) input.value = '';
+  renderAppRulesList();
+});
+
+el('form-app-rules')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeAppRulesTvId) return;
+  setFeedback('app-rules-feedback', '');
+  try {
+    const res = await api(`/api/tvs/${encodeURIComponent(activeAppRulesTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'app_rules',
+        blockedApps: Array.from(appRulesState.blocked),
+        appLimits: appRulesState.limits,
+        guardSettingsApps: Boolean(el('toggle-guard-settings')?.checked)
+      })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeAppRulesTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    setFeedback('app-rules-feedback', '✓ App rules saved & synced!', 'success');
+    setTimeout(() => {
+      el('modal-app-rules')?.classList.add('hidden');
+      setFeedback('app-rules-feedback', '');
+    }, 450);
+  } catch (err) {
+    setFeedback('app-rules-feedback', err.message || 'Failed to save app rules', 'error');
+  }
+});
+
 let activeScheduleTvId = null;
 let scheduleWheelBuilt = false;
 let scheduleWheelScrollTimer = null;
@@ -2353,25 +2478,66 @@ el('btn-schedule-reset-trigger')?.addEventListener('click', () => {
   }
 });
 
+function formatHourLabel(hour) {
+  const h = Number(hour) % 24;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(h12).padStart(2, '0')}:00 ${suffix}`;
+}
+
+function populateBedtimeHourSelects() {
+  const startSel = el('select-bedtime-start');
+  const endSel = el('select-bedtime-end');
+  if (!startSel || !endSel || startSel.options.length > 0) return;
+  for (let h = 0; h < 24; h++) {
+    const label = formatHourLabel(h);
+    startSel.add(new Option(label, String(h)));
+    endSel.add(new Option(label, String(h)));
+  }
+}
+
 function syncScheduleToggleUI() {
   const enabled = Boolean(el('toggle-schedule-enabled')?.checked);
+  const weekendEnabled = enabled && Boolean(el('toggle-weekend-limit')?.checked);
+  const bedtimeEnabled = Boolean(el('toggle-bedtime-enabled')?.checked);
   const mins = Number(el('input-schedule-minutes')?.value || 60);
+  const weekendMins = Number(el('input-weekend-minutes')?.value || 90);
+  const startHour = Number(el('select-bedtime-start')?.value ?? 21);
+  const endHour = Number(el('select-bedtime-end')?.value ?? 6);
   const statusEl = el('schedule-toggle-status');
   const fieldsEl = el('schedule-fields');
   const minsInput = el('input-schedule-minutes');
+  const weekendWrap = el('weekend-limit-wrap');
+  const weekendInput = el('input-weekend-minutes');
+  const bedtimeStatusEl = el('bedtime-toggle-status');
+  const bedtimeFieldsEl = el('bedtime-fields');
   const submitBtn = el('btn-save-schedule');
 
   if (statusEl) {
-    statusEl.textContent = enabled ? `Active · ${mins} min/day` : 'Off · Manual timers only';
+    statusEl.textContent = enabled
+      ? (weekendEnabled ? `Active · ${mins}m weekday / ${weekendMins}m weekend` : `Active · ${mins} min/day`)
+      : 'Off · Manual timers only';
   }
   fieldsEl?.classList.toggle('is-disabled', !enabled);
   if (minsInput) minsInput.disabled = !enabled;
+  if (el('toggle-weekend-limit')) el('toggle-weekend-limit').disabled = !enabled;
+  weekendWrap?.classList.toggle('hidden', !weekendEnabled);
+  if (weekendInput) weekendInput.disabled = !weekendEnabled;
+
   if (!enabled) {
     el('schedule-reset-wheel-wrap')?.classList.add('hidden');
     el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
   }
+
+  if (bedtimeStatusEl) {
+    bedtimeStatusEl.textContent = bedtimeEnabled
+      ? `Active · Locks ${formatHourLabel(startHour)} – ${formatHourLabel(endHour)}`
+      : 'Off · No automatic bedtime lock';
+  }
+  bedtimeFieldsEl?.classList.toggle('hidden', !bedtimeEnabled);
+
   if (submitBtn) {
-    submitBtn.textContent = enabled ? 'Save Daily Schedule' : 'Turn Off Daily Schedule';
+    submitBtn.textContent = (enabled || bedtimeEnabled) ? 'Save Schedule' : 'Turn Off Schedule';
   }
   document.querySelectorAll('[data-schedule-preset]').forEach((chip) => {
     chip.classList.toggle('is-active', enabled && Number(chip.dataset.schedulePreset) === mins);
@@ -2379,6 +2545,11 @@ function syncScheduleToggleUI() {
 }
 
 el('toggle-schedule-enabled')?.addEventListener('change', syncScheduleToggleUI);
+el('toggle-weekend-limit')?.addEventListener('change', syncScheduleToggleUI);
+el('input-weekend-minutes')?.addEventListener('input', syncScheduleToggleUI);
+el('toggle-bedtime-enabled')?.addEventListener('change', syncScheduleToggleUI);
+el('select-bedtime-start')?.addEventListener('change', syncScheduleToggleUI);
+el('select-bedtime-end')?.addEventListener('change', syncScheduleToggleUI);
 el('input-schedule-minutes')?.addEventListener('input', syncScheduleToggleUI);
 
 document.querySelectorAll('[data-schedule-step]').forEach((btn) => {
@@ -2403,11 +2574,19 @@ document.querySelectorAll('[data-schedule-preset]').forEach((btn) => {
 
 function openScheduleModal(tvId) {
   activeScheduleTvId = tvId;
+  populateBedtimeHourSelects();
   const tv = tvs.find((t) => t.id === tvId);
   const isEnabled = Boolean(tv?.dailyLimitMinutes && Number(tv.dailyLimitMinutes) > 0);
+  const hasWeekend = Boolean(tv?.weekendLimitMinutes && Number(tv.weekendLimitMinutes) > 0);
+  const bedtimeEnabled = Boolean(tv?.bedtimeEnabled);
   el('schedule-modal-title').textContent = `Daily Schedule — ${tv?.name || 'Device'}`;
   if (el('toggle-schedule-enabled')) el('toggle-schedule-enabled').checked = isEnabled;
   el('input-schedule-minutes').value = tv?.dailyLimitMinutes || 60;
+  if (el('toggle-weekend-limit')) el('toggle-weekend-limit').checked = hasWeekend;
+  if (el('input-weekend-minutes')) el('input-weekend-minutes').value = tv?.weekendLimitMinutes || 90;
+  if (el('toggle-bedtime-enabled')) el('toggle-bedtime-enabled').checked = bedtimeEnabled;
+  if (el('select-bedtime-start')) el('select-bedtime-start').value = String(tv?.bedtimeStartHour ?? 21);
+  if (el('select-bedtime-end')) el('select-bedtime-end').value = String(tv?.bedtimeEndHour ?? 6);
   el('schedule-reset-wheel-wrap')?.classList.add('hidden');
   el('btn-schedule-reset-trigger')?.setAttribute('aria-expanded', 'false');
   setResetHour(tv?.dailyResetHour ?? 6, 'auto');
@@ -2421,29 +2600,39 @@ el('form-schedule')?.addEventListener('submit', async (e) => {
   if (!activeScheduleTvId) return;
   setFeedback('schedule-feedback', '');
   const enabled = Boolean(el('toggle-schedule-enabled')?.checked);
+  const weekendEnabled = enabled && Boolean(el('toggle-weekend-limit')?.checked);
+  const bedtimeEnabled = Boolean(el('toggle-bedtime-enabled')?.checked);
+  const bedtimeStartHour = Number(el('select-bedtime-start')?.value ?? 21);
+  const bedtimeEndHour = Number(el('select-bedtime-end')?.value ?? 6);
+  const tzOffsetMinutes = -new Date().getTimezoneOffset();
   try {
-    if (enabled) {
-      const dailyLimitMinutes = Number(el('input-schedule-minutes').value || 60);
-      const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
-      const tzOffsetMinutes = -new Date().getTimezoneOffset();
-      const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'schedule', dailyLimitMinutes, resetHour, tzOffsetMinutes })
-      });
-      const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
-      if (idx >= 0) tvs[idx] = res.tv;
-      trackEvent('tv_control_action', { control_action: 'schedule_saved', minutes: dailyLimitMinutes });
-      setFeedback('schedule-feedback', `✓ Daily schedule saved (${dailyLimitMinutes}m/day)!`, 'success');
-    } else {
-      const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'schedule', dailyLimitMinutes: null })
-      });
-      const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
-      if (idx >= 0) tvs[idx] = res.tv;
-      trackEvent('tv_control_action', { control_action: 'schedule_disabled' });
-      setFeedback('schedule-feedback', '✓ Daily schedule turned off.', 'success');
-    }
+    const dailyLimitMinutes = enabled ? Number(el('input-schedule-minutes').value || 60) : null;
+    const weekendLimitMinutes = weekendEnabled ? Number(el('input-weekend-minutes').value || 90) : null;
+    const resetHour = Number(el('input-schedule-reset-hour').value ?? 6);
+    const res = await api(`/api/tvs/${encodeURIComponent(activeScheduleTvId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'schedule',
+        dailyLimitMinutes,
+        weekendLimitMinutes,
+        resetHour,
+        tzOffsetMinutes,
+        bedtimeEnabled,
+        bedtimeStartHour,
+        bedtimeEndHour
+      })
+    });
+    const idx = tvs.findIndex((t) => t.id === activeScheduleTvId);
+    if (idx >= 0) tvs[idx] = res.tv;
+    trackEvent('tv_control_action', {
+      control_action: enabled || bedtimeEnabled ? 'schedule_saved' : 'schedule_disabled',
+      minutes: dailyLimitMinutes || 0
+    });
+    setFeedback(
+      'schedule-feedback',
+      enabled || bedtimeEnabled ? '✓ Schedule saved!' : '✓ Schedule turned off.',
+      'success'
+    );
     await new Promise((r) => setTimeout(r, 400));
     el('modal-schedule').classList.add('hidden');
     setFeedback('schedule-feedback', '');
@@ -2469,7 +2658,7 @@ function updatePlanFeatureLocks() {
 
   document.querySelectorAll('#modal-device-actions [data-sheet-action]').forEach((row) => {
     const action = row.dataset.sheetAction;
-    if (action === 'screenshot' || action === 'usage' || action === 'logs') {
+    if (action === 'screenshot' || action === 'usage' || action === 'app-rules' || action === 'logs') {
       row.classList.toggle('is-locked', locked);
       row.querySelector('[data-lifetime-lock]')?.classList.toggle('hidden', !locked);
     }

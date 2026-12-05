@@ -14,7 +14,7 @@ delete process.env.RESEND_API_KEY;
 delete process.env.SMTP_USER;
 delete process.env.GMAIL_USER;
 
-const { server } = await import('../src/server.js');
+const { server, applyDailyResets, applyBedtimeChecks } = await import('../src/server.js');
 const { db } = await import('../src/db.js');
 
 let baseUrl = '';
@@ -634,10 +634,20 @@ test('app usage breakdown stores daily usage, keeps 7 days, and prunes older tha
   assert.equal(upRes.status, 200);
   assert.equal(upRes.data.count, 2);
 
-  // Free plan blocks app usage breakdown
+  // Free plan blocks app usage breakdown, app-rules GET, and app_rules control
   const freeUsageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
   assert.equal(freeUsageRes.status, 403);
   assert.equal(freeUsageRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+  const freeRulesRes = await api(`/api/tvs/${tv.id}/app-rules`, { token: parent });
+  assert.equal(freeRulesRes.status, 403);
+  assert.equal(freeRulesRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+  const freeSetRulesRes = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: { action: 'app_rules', blockedApps: ['com.netflix.ninja'] }
+  });
+  assert.equal(freeSetRulesRes.status, 403);
+  assert.equal(freeSetRulesRes.data.code, 'PLAN_UPGRADE_REQUIRED');
 
   db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'usage-home'").run();
   const usageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
@@ -647,4 +657,138 @@ test('app usage breakdown stores daily usage, keeps 7 days, and prunes older tha
   assert.equal(usageRes.data.days[0].totalSeconds, 3600);
   assert.equal(usageRes.data.days[0].apps[0].appName, 'YouTube');
   assert.equal(usageRes.data.days[0].apps[1].appName, 'Netflix');
+
+  // Save per-app blocking, daily cap & Settings Guard on Lifetime (with invalid entries sanitized)
+  const saveRulesRes = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: {
+      action: 'app_rules',
+      blockedApps: ['com.netflix.ninja', 'com.netflix.ninja', 'invalid package!'],
+      appLimits: { 'com.google.android.youtube.tv': 30, 'bad pkg': 10, 'com.zero.app': 0 },
+      guardSettingsApps: true
+    }
+  });
+  assert.equal(saveRulesRes.status, 200);
+  assert.deepEqual(saveRulesRes.data.tv.blockedApps, ['com.netflix.ninja']);
+  assert.deepEqual(saveRulesRes.data.tv.appLimits, { 'com.google.android.youtube.tv': 30 });
+  assert.equal(saveRulesRes.data.tv.guardSettingsApps, true);
+
+  const rulesGetRes = await api(`/api/tvs/${tv.id}/app-rules`, { token: parent });
+  assert.equal(rulesGetRes.status, 200);
+  assert.deepEqual(rulesGetRes.data.blockedApps, ['com.netflix.ninja']);
+  assert.equal(rulesGetRes.data.guardSettingsApps, true);
+  assert.ok(rulesGetRes.data.knownApps.length >= 2);
+
+  // Non-member cannot access app-rules
+  const outsiderRules = await api(`/api/tvs/${tv.id}/app-rules`, { token: 'dev:uid-outsider-rules:out@example.com:Out' });
+  assert.equal(outsiderRules.status, 404);
+});
+
+test('weekday vs weekend allowance and bedtime quiet hours auto-lock/unlock', async () => {
+  const parent = 'dev:uid-bed:bed@example.com:Bed Parent';
+  const hhRes = await api('/api/households', {
+    method: 'POST',
+    token: parent,
+    body: { name: 'Bed Home', slug: 'bed-home' }
+  });
+  const tvId = 'tv_bed_test_1';
+  db.prepare(`
+    INSERT INTO tvs (id, household_id, name, device_type, device_token, is_online, is_awake, is_locked, is_paused, remaining_seconds, created_at)
+    VALUES (?, ?, 'Bedroom TV', 'tv', 'tok_bed_test_1', 0, 1, 0, 0, 0, ?)
+  `).run(tvId, hhRes.data.id, Date.now());
+  const tv = { id: tvId };
+
+  // Configure 45m weekday, 90m weekend, reset at 06:00, bedtime 21:00 -> 06:00 (UTC+0 for deterministic test)
+  const schedRes = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: {
+      action: 'schedule',
+      dailyLimitMinutes: 45,
+      weekendLimitMinutes: 90,
+      resetHour: 6,
+      tzOffsetMinutes: 0,
+      bedtimeEnabled: true,
+      bedtimeStartHour: 21,
+      bedtimeEndHour: 6
+    }
+  });
+  assert.equal(schedRes.status, 200);
+  assert.equal(schedRes.data.tv.dailyLimitMinutes, 45);
+  assert.equal(schedRes.data.tv.weekendLimitMinutes, 90);
+  assert.equal(schedRes.data.tv.bedtimeEnabled, true);
+  assert.equal(schedRes.data.tv.bedtimeStartHour, 21);
+  assert.equal(schedRes.data.tv.bedtimeEndHour, 6);
+
+  // Force a weekday daytime reset (Friday 2026-12-04 10:00 UTC) -> 45m (2700s)
+  db.prepare('UPDATE tvs SET last_daily_reset_key = NULL, bedtime_active = 0, last_bedtime_key = NULL WHERE id = ?').run(tv.id);
+  const fridayDayMs = Date.UTC(2026, 11, 4, 10, 0, 0);
+  applyDailyResets(fridayDayMs);
+  let row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.remaining_seconds, 45 * 60);
+  assert.equal(row.is_locked, 0);
+
+  // Enter bedtime (Friday 2026-12-04 22:00 UTC) -> locks & preserves remaining_seconds
+  applyBedtimeChecks(Date.UTC(2026, 11, 4, 22, 0, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.is_locked, 1);
+  assert.equal(row.bedtime_active, 1);
+  assert.equal(row.remaining_seconds, 45 * 60);
+
+  // Exit bedtime on Saturday morning (2026-12-05 06:30 UTC) -> unlocks & refills weekend 90m (5400s)
+  applyBedtimeChecks(Date.UTC(2026, 11, 5, 6, 30, 0));
+  applyDailyResets(Date.UTC(2026, 11, 5, 6, 30, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.bedtime_active, 0);
+  assert.equal(row.is_locked, 0);
+  assert.equal(row.remaining_seconds, 90 * 60);
+
+  // Manual parent override during bedtime is respected and not re-locked during the same night
+  applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 0, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.bedtime_active, 1);
+  assert.equal(row.is_locked, 1);
+
+  const overrideRes = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: { action: 'start', minutes: 15 }
+  });
+  assert.equal(overrideRes.status, 200);
+  assert.equal(overrideRes.data.tv.isLocked, false);
+  assert.equal(overrideRes.data.tv.isBedtimeLocked, false);
+
+  // Running bedtime check again during the same night should NOT fight the parent's override
+  applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 1, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.is_locked, 0);
+
+  // Bedtime-only mode (no daily limit) with same-day window 13:00 -> 15:00
+  const daytimeBedRes = await api(`/api/tvs/${tv.id}/control`, {
+    method: 'POST',
+    token: parent,
+    body: {
+      action: 'schedule',
+      dailyLimitMinutes: null,
+      tzOffsetMinutes: 0,
+      bedtimeEnabled: true,
+      bedtimeStartHour: 13,
+      bedtimeEndHour: 15
+    }
+  });
+  assert.equal(daytimeBedRes.status, 200);
+  assert.equal(daytimeBedRes.data.tv.dailyLimitMinutes, null);
+  assert.equal(daytimeBedRes.data.tv.bedtimeEnabled, true);
+
+  db.prepare('UPDATE tvs SET bedtime_active = 0, last_bedtime_key = NULL, is_locked = 0 WHERE id = ?').run(tv.id);
+  applyBedtimeChecks(Date.UTC(2026, 11, 6, 13, 30, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.is_locked, 1);
+  assert.equal(row.bedtime_active, 1);
+
+  applyBedtimeChecks(Date.UTC(2026, 11, 6, 15, 5, 0));
+  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  assert.equal(row.is_locked, 0);
+  assert.equal(row.bedtime_active, 0);
 });
