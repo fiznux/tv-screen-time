@@ -13,11 +13,14 @@ delete process.env.RESEND_API_KEY;
 delete process.env.SMTP_USER;
 delete process.env.GMAIL_USER;
 
-const { server } = await import('../src/server.js');
+const { server, db, closeRedis } = await import('../src/server.js');
+const { redis } = await import('../src/redis.js');
 
 let baseUrl = '';
 
 test.before(async () => {
+  await db.query('TRUNCATE users, households, household_members, household_invites, tvs, pairing_codes, contact_messages, billing_orders, app_settings, admin_audit_logs, device_logs, device_app_usage RESTART IDENTITY CASCADE');
+  await redis.flushdb();
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -29,6 +32,7 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
+  await Promise.allSettled([db.close(), closeRedis()]);
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 

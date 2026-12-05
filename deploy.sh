@@ -15,6 +15,9 @@ else
   TARGET="server-blue"
 fi
 
+echo "==> Ensuring PostgreSQL and Redis are running..."
+docker compose up -d postgres redis
+
 echo "==> Active slot: ${LIVE:-none} | Deploying slot: ${TARGET}"
 docker compose build "$TARGET"
 

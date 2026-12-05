@@ -6,17 +6,21 @@ import fs from 'node:fs';
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-st-e2e-'));
 process.env.DATA_DIR = tmpDir;
 process.env.ALLOW_DEV_AUTH = 'true';
+process.env.ENABLE_DEMO_BILLING = 'true';
 process.env.NODE_ENV = 'test';
 delete process.env.RESEND_KEY;
 delete process.env.RESEND_API_KEY;
 delete process.env.SMTP_USER;
 delete process.env.GMAIL_USER;
 
-const { server } = await import('../src/server.js');
+const { server, db, closeRedis } = await import('../src/server.js');
+const { redis } = await import('../src/redis.js');
 
 let baseUrl = '';
 
 test.beforeAll(async () => {
+  await db.query('TRUNCATE users, households, household_members, household_invites, tvs, pairing_codes, contact_messages, billing_orders, app_settings, admin_audit_logs, device_logs, device_app_usage RESTART IDENTITY CASCADE');
+  await redis.flushdb();
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -29,6 +33,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   server.closeAllConnections?.();
   await new Promise((resolve) => server.close(resolve));
+  await Promise.allSettled([db.close(), closeRedis()]);
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -218,8 +223,21 @@ test('dashboard household create, ellipsis rename/leave, and Daily Schedule togg
   await page.locator('#btn-save-schedule').click();
   await expect(page.locator('#modal-schedule')).toBeHidden();
 
-  // 4b. Check daily-grouped 7-day Activity Log
+  // 4b. On Free plan, Activity Log shows lock icon and opens Upgrade modal when clicked
   await page.locator('.tv-card [data-action="more"]').click();
+  await expect(page.locator('#modal-device-actions [data-sheet-action="logs"] [data-lifetime-lock]')).toBeVisible();
+  await page.locator('#modal-device-actions [data-sheet-action="logs"]').click();
+  await expect(page.locator('#modal-checkout')).toBeVisible();
+  await expect(page.locator('#checkout-reason-banner')).toContainText('Activity Log');
+
+  // Upgrade to Family Lifetime via checkout modal -> lock icons unlock
+  await page.locator('#btn-confirm-checkout').click();
+  await expect(page.locator('#checkout-success-box')).toBeVisible();
+  await page.locator('[data-close="modal-checkout"]').click();
+
+  // Check daily-grouped 7-day Activity Log (now unlocked)
+  await page.locator('.tv-card [data-action="more"]').click();
+  await expect(page.locator('#modal-device-actions [data-sheet-action="logs"] [data-lifetime-lock]')).toBeHidden();
   await page.locator('#modal-device-actions [data-sheet-action="logs"]').click();
   await expect(page.locator('#modal-device-logs')).toBeVisible();
   await expect(page.locator('#device-logs-sub')).toHaveText('Daily activity · Last 7 days');

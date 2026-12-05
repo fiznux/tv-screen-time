@@ -98,9 +98,9 @@ export async function verifyFirebaseToken(idToken) {
   return { uid: payload.sub, email, name, picture, emailVerified, iatMs };
 }
 
-export function upsertUserAndAcceptEmailInvites(user) {
+export async function upsertUserAndAcceptEmailInvites(user) {
   const now = Date.now();
-  const existing = db.prepare('SELECT last_seen_at, is_disabled, tokens_valid_after FROM users WHERE uid = ?').get(user.uid);
+  const existing = await db.get('SELECT last_seen_at, is_disabled, tokens_valid_after FROM users WHERE uid = $1', [user.uid]);
   if (existing?.is_disabled) {
     throw new Error('Account disabled by administrator');
   }
@@ -109,31 +109,35 @@ export function upsertUserAndAcceptEmailInvites(user) {
   }
 
   const isNewSession = !existing || !existing.last_seen_at || (now - existing.last_seen_at) > 30 * 60_000;
-  db.prepare(`
-    INSERT INTO users (uid, email, name, picture, created_at, last_login_at, last_seen_at, login_count)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    ON CONFLICT(uid) DO UPDATE SET
-      email = excluded.email,
-      name = excluded.name,
-      picture = excluded.picture,
-      last_seen_at = excluded.last_seen_at,
-      last_login_at = CASE WHEN ? THEN excluded.last_login_at ELSE users.last_login_at END,
-      login_count = CASE WHEN ? THEN users.login_count + 1 ELSE users.login_count END
-  `).run(user.uid, user.email, user.name, user.picture, now, now, now, isNewSession ? 1 : 0, isNewSession ? 1 : 0);
+  await db.run(
+    `INSERT INTO users (uid, email, name, picture, created_at, last_login_at, last_seen_at, login_count)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 1)
+     ON CONFLICT(uid) DO UPDATE SET
+       email = EXCLUDED.email,
+       name = EXCLUDED.name,
+       picture = EXCLUDED.picture,
+       last_seen_at = EXCLUDED.last_seen_at,
+       last_login_at = CASE WHEN $8 = 1 THEN EXCLUDED.last_login_at ELSE users.last_login_at END,
+       login_count = CASE WHEN $9 = 1 THEN users.login_count + 1 ELSE users.login_count END`,
+    [user.uid, user.email, user.name, user.picture, now, now, now, isNewSession ? 1 : 0, isNewSession ? 1 : 0]
+  );
 
   // Only auto-join email invites if the provider verified ownership of the email
   if (!user.emailVerified) return;
 
-  const emailInvites = db.prepare(`
-    SELECT token, household_id FROM household_invites
-    WHERE LOWER(invited_email) = LOWER(?) AND expires_at > ?
-  `).all(user.email, now);
+  const emailInvites = await db.all(
+    `SELECT token, household_id FROM household_invites
+     WHERE LOWER(invited_email) = LOWER($1) AND expires_at > $2`,
+    [user.email, now]
+  );
 
   for (const inv of emailInvites) {
-    db.prepare(`
-      INSERT OR IGNORE INTO household_members (household_id, uid, email, role, joined_at)
-      VALUES (?, ?, ?, 'member', ?)
-    `).run(inv.household_id, user.uid, user.email, now);
+    await db.run(
+      `INSERT INTO household_members (household_id, uid, email, role, joined_at)
+       VALUES ($1, $2, $3, 'member', $4)
+       ON CONFLICT DO NOTHING`,
+      [inv.household_id, user.uid, user.email, now]
+    );
   }
 }
 
@@ -145,7 +149,7 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'Authentication required' });
     }
     const user = await verifyFirebaseToken(token);
-    upsertUserAndAcceptEmailInvites(user);
+    await upsertUserAndAcceptEmailInvites(user);
     req.user = user;
     next();
   } catch (err) {

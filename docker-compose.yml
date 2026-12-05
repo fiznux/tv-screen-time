@@ -8,6 +8,8 @@ x-server-base: &server-base
   environment:
     - PORT=8080
     - DATA_DIR=/app/data
+    - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:${POSTGRES_PASSWORD:-screentime_pg_pass}@postgres:5432/screentime}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379}
     - FIREBASE_PROJECT_ID=${TV_FIREBASE_PROJECT_ID:-tv-easy-control}
     - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://tv.playz.id}
     - CONTACT_FORWARD_EMAIL=${CONTACT_FORWARD_EMAIL:-hafid.setiawan@gmail.com}
@@ -23,6 +25,11 @@ x-server-base: &server-base
     - ENABLE_DEMO_BILLING=${ENABLE_DEMO_BILLING:-false}
   volumes:
     - tv_screentime_data:/app/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
   healthcheck:
     test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
     interval: 20s
@@ -30,6 +37,35 @@ x-server-base: &server-base
     retries: 3
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tv-screen-time-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=screentime
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-screentime_pg_pass}
+    volumes:
+      - tv_screentime_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d screentime"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: tv-screen-time-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - tv_screentime_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   server-blue:
     <<: *server-base
     container_name: tv-screen-time-blue
@@ -51,7 +87,12 @@ services:
         aliases:
           - server
           - tv-screen-time-server
-    healthcheck:
+    depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 20s
       timeout: 5s
@@ -69,3 +110,5 @@ services:
 
 volumes:
   tv_screentime_data:
+  tv_screentime_pgdata:
+  tv_screentime_redis:

@@ -14,13 +14,16 @@ delete process.env.RESEND_API_KEY;
 delete process.env.SMTP_USER;
 delete process.env.GMAIL_USER;
 
-const { server, applyDailyResets, applyBedtimeChecks } = await import('../src/server.js');
-const { db } = await import('../src/db.js');
+const { server, db, closeRedis, applyDailyResets, applyBedtimeChecks } = await import('../src/server.js');
+const { initDb } = await import('../src/db.js');
+const { redis } = await import('../src/redis.js');
 
 let baseUrl = '';
 let wsBaseUrl = '';
 
 test.before(async () => {
+  await db.query('TRUNCATE users, households, household_members, household_invites, tvs, pairing_codes, contact_messages, billing_orders, app_settings, admin_audit_logs, device_logs, device_app_usage RESTART IDENTITY CASCADE');
+  await redis.flushdb();
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -34,6 +37,7 @@ test.before(async () => {
 test.after(async () => {
   server.closeAllConnections?.();
   await new Promise((resolve) => server.close(resolve));
+  await Promise.allSettled([db.close(), closeRedis()]);
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -195,7 +199,7 @@ test('household creation, validation, rename, invite revoke, join-by-pin, and le
   assert.equal(renamed.data.name, 'Rumah Rendra');
 
   // Create & revoke invite (requires Lifetime)
-  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'rendra-home'").run();
+  await db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'rendra-home'").run();
   const inv = await api('/api/households/rendra-home/invites', {
     method: 'POST',
     token: owner,
@@ -280,7 +284,7 @@ test('device pairing validation, pair-check, duplicate code 409, and unpair', as
   assert.equal((await api('/api/tvs/pair', { method: 'POST', token: parent, body: { code: '123', householdSlug: 'limit-family' } })).status, 400);
 
   // Pair 2 devices (TV + phone) on Lifetime
-  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'limit-family'").run();
+  await db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'limit-family'").run();
   const d1 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'TV 1' });
   const d2 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'Phone 2', deviceType: 'phone' });
   assert.equal(d2.tv.deviceType, 'phone');
@@ -423,7 +427,7 @@ test('timer banking when TV is offline/sleeping & auto-resume on wake via WebSoc
     await sleepMsgPromise;
 
     // Activity logs recorded (Lifetime feature)
-    db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'timer-family'").run();
+    await db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'timer-family'").run();
     const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
     assert.equal(logsRes.status, 200);
     assert.ok(Array.isArray(logsRes.data.logs));
@@ -554,12 +558,12 @@ test('device activity logs keep 7 days of history and prune logs older than 7 da
   const eightDaysAgo = now - 8 * 24 * 60 * 60 * 1000;
   const sixDaysAgo = now - 6 * 24 * 60 * 60 * 1000;
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
     VALUES (?, ?, 'Parent', 'lock', 'old 8d log', ?)
   `).run(tv.id, tv.householdId, eightDaysAgo);
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO device_logs (tv_id, household_id, actor_name, action, detail, created_at)
     VALUES (?, ?, 'Parent', 'unlock', 'kept 6d log', ?)
   `).run(tv.id, tv.householdId, sixDaysAgo);
@@ -579,14 +583,14 @@ test('device activity logs keep 7 days of history and prune logs older than 7 da
   assert.equal(freeShotRes.status, 403);
   assert.equal(freeShotRes.data.code, 'PLAN_UPGRADE_REQUIRED');
 
-  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'logs-home'").run();
+  await db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'logs-home'").run();
   const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
   assert.equal(logsRes.status, 200);
   const details = logsRes.data.logs.map((l) => l.detail);
   assert.ok(details.includes('kept 6d log'), '6-day-old log should be kept');
   assert.ok(!details.includes('old 8d log'), '8-day-old log should be pruned');
 
-  const remainingOld = db.prepare('SELECT COUNT(*) AS c FROM device_logs WHERE tv_id = ? AND created_at = ?').get(tv.id, eightDaysAgo);
+  const remainingOld = await db.prepare('SELECT COUNT(*) AS c FROM device_logs WHERE tv_id = ? AND created_at = ?').get(tv.id, eightDaysAgo);
   assert.equal(remainingOld.c, 0);
 });
 
@@ -649,7 +653,7 @@ test('app usage breakdown stores daily usage, keeps 7 days, and prunes older tha
   assert.equal(freeSetRulesRes.status, 403);
   assert.equal(freeSetRulesRes.data.code, 'PLAN_UPGRADE_REQUIRED');
 
-  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'usage-home'").run();
+  await db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'usage-home'").run();
   const usageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
   assert.equal(usageRes.status, 200);
   assert.equal(usageRes.data.days.length, 1);
@@ -693,7 +697,7 @@ test('weekday vs weekend allowance and bedtime quiet hours auto-lock/unlock', as
     body: { name: 'Bed Home', slug: 'bed-home' }
   });
   const tvId = 'tv_bed_test_1';
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO tvs (id, household_id, name, device_type, device_token, is_online, is_awake, is_locked, is_paused, remaining_seconds, created_at)
     VALUES (?, ?, 'Bedroom TV', 'tv', 'tok_bed_test_1', 0, 1, 0, 0, 0, ?)
   `).run(tvId, hhRes.data.id, Date.now());
@@ -722,31 +726,31 @@ test('weekday vs weekend allowance and bedtime quiet hours auto-lock/unlock', as
   assert.equal(schedRes.data.tv.bedtimeEndHour, 6);
 
   // Force a weekday daytime reset (Friday 2026-12-04 10:00 UTC) -> 45m (2700s)
-  db.prepare('UPDATE tvs SET last_daily_reset_key = NULL, bedtime_active = 0, last_bedtime_key = NULL WHERE id = ?').run(tv.id);
+  await db.prepare('UPDATE tvs SET last_daily_reset_key = NULL, bedtime_active = 0, last_bedtime_key = NULL WHERE id = ?').run(tv.id);
   const fridayDayMs = Date.UTC(2026, 11, 4, 10, 0, 0);
-  applyDailyResets(fridayDayMs);
-  let row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyDailyResets(fridayDayMs);
+  let row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.remaining_seconds, 45 * 60);
   assert.equal(row.is_locked, 0);
 
   // Enter bedtime (Friday 2026-12-04 22:00 UTC) -> locks & preserves remaining_seconds
-  applyBedtimeChecks(Date.UTC(2026, 11, 4, 22, 0, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 4, 22, 0, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.is_locked, 1);
   assert.equal(row.bedtime_active, 1);
   assert.equal(row.remaining_seconds, 45 * 60);
 
   // Exit bedtime on Saturday morning (2026-12-05 06:30 UTC) -> unlocks & refills weekend 90m (5400s)
-  applyBedtimeChecks(Date.UTC(2026, 11, 5, 6, 30, 0));
-  applyDailyResets(Date.UTC(2026, 11, 5, 6, 30, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 5, 6, 30, 0));
+  await applyDailyResets(Date.UTC(2026, 11, 5, 6, 30, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.bedtime_active, 0);
   assert.equal(row.is_locked, 0);
   assert.equal(row.remaining_seconds, 90 * 60);
 
   // Manual parent override during bedtime is respected and not re-locked during the same night
-  applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 0, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 0, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.bedtime_active, 1);
   assert.equal(row.is_locked, 1);
 
@@ -760,8 +764,8 @@ test('weekday vs weekend allowance and bedtime quiet hours auto-lock/unlock', as
   assert.equal(overrideRes.data.tv.isBedtimeLocked, false);
 
   // Running bedtime check again during the same night should NOT fight the parent's override
-  applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 1, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 5, 22, 1, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.is_locked, 0);
 
   // Bedtime-only mode (no daily limit) with same-day window 13:00 -> 15:00
@@ -781,14 +785,52 @@ test('weekday vs weekend allowance and bedtime quiet hours auto-lock/unlock', as
   assert.equal(daytimeBedRes.data.tv.dailyLimitMinutes, null);
   assert.equal(daytimeBedRes.data.tv.bedtimeEnabled, true);
 
-  db.prepare('UPDATE tvs SET bedtime_active = 0, last_bedtime_key = NULL, is_locked = 0 WHERE id = ?').run(tv.id);
-  applyBedtimeChecks(Date.UTC(2026, 11, 6, 13, 30, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await db.prepare('UPDATE tvs SET bedtime_active = 0, last_bedtime_key = NULL, is_locked = 0 WHERE id = ?').run(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 6, 13, 30, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.is_locked, 1);
   assert.equal(row.bedtime_active, 1);
 
-  applyBedtimeChecks(Date.UTC(2026, 11, 6, 15, 5, 0));
-  row = db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
+  await applyBedtimeChecks(Date.UTC(2026, 11, 6, 15, 5, 0));
+  row = await db.prepare('SELECT * FROM tvs WHERE id = ?').get(tv.id);
   assert.equal(row.is_locked, 0);
   assert.equal(row.bedtime_active, 0);
+});
+
+test('initDb auto-migrates legacy screentime.db SQLite data into PostgreSQL once', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const migDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tv-st-mig-'));
+  const prevDataDir = process.env.DATA_DIR;
+  try {
+    const sqlite = new DatabaseSync(path.join(migDir, 'screentime.db'));
+    sqlite.exec(`
+      CREATE TABLE users (uid TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE households (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, owner_uid TEXT NOT NULL, plan TEXT NOT NULL DEFAULT 'free', parent_pin TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE household_members (household_id TEXT NOT NULL, uid TEXT NOT NULL, email TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', joined_at INTEGER NOT NULL, PRIMARY KEY (household_id, uid));
+      CREATE TABLE tvs (id TEXT PRIMARY KEY, household_id TEXT NOT NULL, name TEXT NOT NULL, device_token TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+    `);
+    const now = Date.now();
+    sqlite.prepare("INSERT INTO users (uid, email, name, created_at) VALUES ('u_mig', 'mig@example.com', 'Migrated User', ?)").run(now);
+    sqlite.prepare("INSERT INTO households (id, slug, name, owner_uid, plan, parent_pin, created_at) VALUES ('hh_mig', 'mig-home', 'Migrated Home', 'u_mig', 'lifetime', '5678', ?)").run(now);
+    sqlite.prepare("INSERT INTO household_members (household_id, uid, email, role, joined_at) VALUES ('hh_mig', 'u_mig', 'mig@example.com', 'owner', ?)").run(now);
+    sqlite.prepare("INSERT INTO tvs (id, household_id, name, device_token, created_at) VALUES ('tv_mig', 'hh_mig', 'Migrated TV', 'tok_mig_1', ?)").run(now);
+    sqlite.close();
+
+    // Clear Postgres so migration runs as on first boot
+    await db.query('TRUNCATE users, households, household_members, household_invites, tvs, pairing_codes, contact_messages, billing_orders, app_settings, admin_audit_logs, device_logs, device_app_usage RESTART IDENTITY CASCADE');
+    process.env.DATA_DIR = migDir;
+    await initDb();
+
+    const userRow = await db.get('SELECT * FROM users WHERE uid = $1', ['u_mig']);
+    const hhRow = await db.get('SELECT * FROM households WHERE id = $1', ['hh_mig']);
+    const tvRow = await db.get('SELECT * FROM tvs WHERE id = $1', ['tv_mig']);
+    const flag = await db.get("SELECT value FROM app_settings WHERE key = 'sqlite_migrated'");
+    assert.equal(userRow?.email, 'mig@example.com');
+    assert.equal(hhRow?.plan, 'lifetime');
+    assert.equal(tvRow?.name, 'Migrated TV');
+    assert.equal(flag?.value, '1');
+  } finally {
+    process.env.DATA_DIR = prevDataDir;
+    fs.rmSync(migDir, { recursive: true, force: true });
+  }
 });

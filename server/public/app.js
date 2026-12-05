@@ -2537,7 +2537,7 @@ function syncScheduleToggleUI() {
   bedtimeFieldsEl?.classList.toggle('hidden', !bedtimeEnabled);
 
   if (submitBtn) {
-    submitBtn.textContent = (enabled || bedtimeEnabled) ? 'Save Schedule' : 'Turn Off Schedule';
+    submitBtn.textContent = (enabled || bedtimeEnabled) ? 'Save Daily Schedule' : 'Turn Off Daily Schedule';
   }
   document.querySelectorAll('[data-schedule-preset]').forEach((chip) => {
     chip.classList.toggle('is-active', enabled && Number(chip.dataset.schedulePreset) === mins);
