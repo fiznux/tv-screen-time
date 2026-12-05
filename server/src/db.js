@@ -336,7 +336,20 @@ async function migrateFromSqliteIfNeeded() {
 }
 
 export async function initDb() {
-  await createSchema();
+  let lastErr;
+  for (let attempt = 1; attempt <= 15; attempt++) {
+    try {
+      await createSchema();
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 15) {
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+  }
+  if (lastErr) throw lastErr;
   await migrateFromSqliteIfNeeded();
 
   // Upgrade any legacy households that still have NULL/empty or insecure default '1234' PIN

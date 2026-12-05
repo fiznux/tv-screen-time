@@ -15,8 +15,15 @@ else
   TARGET="server-blue"
 fi
 
-echo "==> Ensuring PostgreSQL and Redis are running..."
+echo "==> Ensuring PostgreSQL and Redis are running and healthy..."
 docker compose up -d postgres redis
+for i in $(seq 1 30); do
+  if docker compose exec -T postgres pg_isready -U postgres -d screentime >/dev/null 2>&1 && \
+     docker compose exec -T redis redis-cli ping >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
 
 echo "==> Active slot: ${LIVE:-none} | Deploying slot: ${TARGET}"
 docker compose build "$TARGET"
