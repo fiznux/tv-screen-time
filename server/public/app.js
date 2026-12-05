@@ -484,6 +484,7 @@ function renderTvs() {
     empty.classList.remove('hidden');
     emptyHelp?.classList.remove('hidden');
     updatePartnerShareVisibility();
+    updatePlanFeatureLocks();
     return;
   }
 
@@ -492,6 +493,7 @@ function renderTvs() {
   empty.classList.add('hidden');
   emptyHelp?.classList.add('hidden');
   updatePartnerShareVisibility();
+  updatePlanFeatureLocks();
   grid.innerHTML = tvs.map((tv) => {
     const isPhone = tv.deviceType === 'phone';
     const rem = getLiveRemaining(tv);
@@ -990,6 +992,10 @@ el('btn-dismiss-partner')?.addEventListener('click', () => {
 
 el('btn-share-partner')?.addEventListener('click', async () => {
   if (!activeHousehold) return;
+  if (!isLifetimeHousehold()) {
+    openCheckoutModal('lifetime', 'Co-parent sharing is a Family Lifetime feature. Upgrade once to invite your partner.');
+    return;
+  }
   const btn = el('btn-share-partner');
   const orig = btn?.textContent || 'Invite';
   try {
@@ -1017,6 +1023,10 @@ el('btn-share-partner')?.addEventListener('click', async () => {
 });
 
 el('btn-open-add-tv').addEventListener('click', () => {
+  if (!isLifetimeHousehold() && tvs.length >= 1) {
+    openCheckoutModal('lifetime', 'Free plan includes 1 device. Upgrade to Family Lifetime for unlimited TVs & phones.');
+    return;
+  }
   trackEvent('pair_modal_opened', { source: 'header' });
   setAddDeviceModalMode('manual');
   setPairCodeValue('');
@@ -1047,6 +1057,10 @@ el('btn-add-modal-guide')?.addEventListener('click', () => {
 });
 el('btn-setup-to-add')?.addEventListener('click', () => {
   el('modal-setup-guide').classList.add('hidden');
+  if (!isLifetimeHousehold() && tvs.length >= 1) {
+    openCheckoutModal('lifetime', 'Free plan includes 1 device. Upgrade to Family Lifetime for unlimited TVs & phones.');
+    return;
+  }
   trackEvent('pair_modal_opened', { source: 'setup_guide' });
   setAddDeviceModalMode('manual');
   setPairCodeValue('');
@@ -1616,8 +1630,21 @@ el('form-add-tv').addEventListener('submit', async (e) => {
   }
 });
 
+el('btn-invite-submit')?.addEventListener('click', (e) => {
+  if (!isLifetimeHousehold()) {
+    e.preventDefault();
+    el('modal-family')?.classList.add('hidden');
+    openCheckoutModal('lifetime', 'Co-parent sharing is a Family Lifetime feature. Upgrade once to invite your partner.');
+  }
+});
+
 el('form-invite').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!isLifetimeHousehold()) {
+    el('modal-family')?.classList.add('hidden');
+    openCheckoutModal('lifetime', 'Co-parent sharing is a Family Lifetime feature. Upgrade once to invite your partner.');
+    return;
+  }
   setFeedback('invite-feedback', '');
   try {
     const email = el('input-invite-email').value.trim();
@@ -1970,12 +1997,22 @@ el('tv-grid').addEventListener('click', (e) => {
   handleTvAction(btn.dataset.action, btn.dataset.tv);
 });
 
+const LIFETIME_SHEET_REASONS = {
+  screenshot: 'Live Screen preview is a Family Lifetime feature. Upgrade once to view live TV & phone screens.',
+  usage: '7-Day App Usage breakdown is a Family Lifetime feature. Upgrade once to see which apps kids watch.',
+  logs: '7-Day Activity Log is a Family Lifetime feature. Upgrade once to view full household activity history.'
+};
+
 el('modal-device-actions')?.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-sheet-action]');
   if (!btn || !activeSheetTvId) return;
   const action = btn.dataset.sheetAction;
   const tvId = activeSheetTvId;
   el('modal-device-actions').classList.add('hidden');
+  if (!isLifetimeHousehold() && LIFETIME_SHEET_REASONS[action]) {
+    openCheckoutModal('lifetime', LIFETIME_SHEET_REASONS[action]);
+    return;
+  }
   handleTvAction(action, tvId);
 });
 
@@ -2418,22 +2455,55 @@ el('form-schedule')?.addEventListener('submit', async (e) => {
 
 let pendingPlanSelection = null;
 
+function isLifetimeHousehold() {
+  const plan = activeHousehold?.plan;
+  return plan === 'lifetime' || plan === 'pro';
+}
+
+function updatePlanFeatureLocks() {
+  const locked = !isLifetimeHousehold();
+  const addDeviceLocked = locked && tvs.length >= 1;
+  el('add-tv-lock-icon')?.classList.toggle('hidden', !addDeviceLocked);
+  el('share-partner-lock-icon')?.classList.toggle('hidden', !locked);
+  el('invite-submit-lock-icon')?.classList.toggle('hidden', !locked);
+
+  document.querySelectorAll('#modal-device-actions [data-sheet-action]').forEach((row) => {
+    const action = row.dataset.sheetAction;
+    if (action === 'screenshot' || action === 'usage' || action === 'logs') {
+      row.classList.toggle('is-locked', locked);
+      row.querySelector('[data-lifetime-lock]')?.classList.toggle('hidden', !locked);
+    }
+  });
+}
+
 function updatePlanBadge(plan) {
   const label = el('upgrade-plan-label');
-  if (!label) return;
-  if (plan === 'lifetime') label.textContent = 'Family Lifetime (Active)';
-  else if (plan === 'pro') label.textContent = 'Pro Plan (Active)';
-  else label.textContent = 'Upgrade to Lifetime';
+  if (label) {
+    if (plan === 'lifetime') label.textContent = 'Family Lifetime (Active)';
+    else if (plan === 'pro') label.textContent = 'Pro Plan (Active)';
+    else label.textContent = 'Upgrade to Lifetime';
+  }
+  updatePlanFeatureLocks();
 }
 
 const PLAN_PRICES = {
   lifetime: 'Rp 199.000 once'
 };
 
-function openCheckoutModal(planKey = 'lifetime') {
+function openCheckoutModal(planKey = 'lifetime', reason = '') {
   const select = el('checkout-plan-select');
   if (select && PLAN_PRICES[planKey]) select.value = planKey;
   el('checkout-total-amount').textContent = PLAN_PRICES[select?.value || 'lifetime'];
+  const reasonBanner = el('checkout-reason-banner');
+  if (reasonBanner) {
+    if (reason) {
+      reasonBanner.textContent = `🔒 ${reason}`;
+      reasonBanner.classList.remove('hidden');
+    } else {
+      reasonBanner.textContent = '';
+      reasonBanner.classList.add('hidden');
+    }
+  }
   el('checkout-success-box')?.classList.add('hidden');
   el('modal-checkout').classList.remove('hidden');
   trackEvent('begin_checkout', {

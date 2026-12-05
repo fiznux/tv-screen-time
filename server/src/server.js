@@ -227,11 +227,23 @@ function getUserHouseholdBySlug(slug, uid) {
 
 function getTvForUser(tvId, uid) {
   return db.prepare(`
-    SELECT t.*
+    SELECT t.*, h.plan AS household_plan
     FROM tvs t
     JOIN household_members hm ON hm.household_id = t.household_id
+    JOIN households h ON h.id = t.household_id
     WHERE t.id = ? AND hm.uid = ?
   `).get(tvId, uid);
+}
+
+function isLifetimePlan(plan) {
+  return plan === 'lifetime' || plan === 'pro';
+}
+
+function sendUpgradeRequired(res, message) {
+  return res.status(403).json({
+    error: message,
+    code: 'PLAN_UPGRADE_REQUIRED'
+  });
 }
 
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || 'hafid.setiawan@gmail.com').toLowerCase();
@@ -369,6 +381,9 @@ app.get('/api/households/:slug', requireAuth, (req, res) => {
   if (!household) {
     return res.status(404).json({ error: 'Household not found or access denied' });
   }
+  if (!isLifetimePlan(household.plan)) {
+    return sendUpgradeRequired(res, 'Co-parent sharing requires Family Lifetime.');
+  }
 
   const members = db.prepare(`
     SELECT u.uid, u.email, u.name, u.picture, hm.role, hm.joined_at
@@ -414,6 +429,9 @@ app.post('/api/households/:slug/invites', requireAuth, (req, res) => {
   const household = getUserHouseholdBySlug(req.params.slug, req.user.uid);
   if (!household) {
     return res.status(404).json({ error: 'Household not found or access denied' });
+  }
+  if (!isLifetimePlan(household.plan)) {
+    return sendUpgradeRequired(res, 'Co-parent sharing requires Family Lifetime.');
   }
 
   const invitedEmail = req.body?.email ? String(req.body.email).trim().toLowerCase() : null;
@@ -669,6 +687,12 @@ app.post('/api/tvs/pair', requireAuth, (req, res) => {
   if (!household) {
     return res.status(404).json({ error: 'Household not found' });
   }
+  if (!isLifetimePlan(household.plan)) {
+    const existing = db.prepare('SELECT COUNT(*) AS count FROM tvs WHERE household_id = ?').get(household.id);
+    if ((existing?.count || 0) >= 1) {
+      return sendUpgradeRequired(res, 'Free plan is limited to 1 device. Upgrade to Family Lifetime for unlimited TVs & phones.');
+    }
+  }
 
   const pairing = db.prepare('SELECT * FROM pairing_codes WHERE code = ?').get(rawCode);
   if (!pairing || pairing.expires_at < Date.now()) {
@@ -902,6 +926,9 @@ app.get('/api/tvs/:id/logs', requireAuth, (req, res) => {
   if (!row) {
     return res.status(404).json({ error: 'Device not found' });
   }
+  if (!isLifetimePlan(row.household_plan)) {
+    return sendUpgradeRequired(res, '7-day activity logs require Family Lifetime.');
+  }
   const now = Date.now();
   pruneExpiredLogs(row.id, now);
   const cutoff = now - LOG_RETENTION_MS;
@@ -919,6 +946,9 @@ app.get('/api/tvs/:id/usage', requireAuth, (req, res) => {
   const row = getTvForUser(req.params.id, req.user.uid);
   if (!row) {
     return res.status(404).json({ error: 'Device not found' });
+  }
+  if (!isLifetimePlan(row.household_plan)) {
+    return sendUpgradeRequired(res, '7-day app usage breakdown requires Family Lifetime.');
   }
   const now = Date.now();
   pruneExpiredLogs(row.id, now);
@@ -968,6 +998,9 @@ app.delete('/api/tvs/:id', requireAuth, (req, res) => {
 app.post('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
   const row = getTvForUser(req.params.id, req.user.uid);
   if (!row) return res.status(404).json({ error: 'TV not found' });
+  if (!isLifetimePlan(row.household_plan)) {
+    return sendUpgradeRequired(res, 'Live screen preview requires Family Lifetime.');
+  }
 
   const requestId = generateId('shot_');
   pendingScreenshots.set(row.id, { requestId, requestedAt: Date.now() });
@@ -987,6 +1020,9 @@ app.post('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
 app.get('/api/tvs/:id/screenshot', requireAuth, (req, res) => {
   const row = getTvForUser(req.params.id, req.user.uid);
   if (!row) return res.status(404).json({ error: 'TV not found' });
+  if (!isLifetimePlan(row.household_plan)) {
+    return sendUpgradeRequired(res, 'Live screen preview requires Family Lifetime.');
+  }
 
   const cached = ephemeralScreenshots.get(row.id);
   if (cached) {
@@ -1475,8 +1511,7 @@ app.post('/api/contact', async (req, res) => {
   res.status(201).json({
     ok: true,
     id,
-    forwarded: Boolean(forwarded),
-    forwardTo: CONTACT_FORWARD_EMAIL
+    forwarded: Boolean(forwarded)
   });
 });
 

@@ -2069,6 +2069,33 @@ textarea:focus {
   background: rgba(15, 23, 42, 0.04);
 }
 
+.sheet-action-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feature-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.btn-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+}
+
+.sheet-group-row.is-locked .sheet-action-left {
+  opacity: 0.78;
+}
+
 .sheet-danger-link {
   width: 100%;
   margin-top: 10px;
@@ -3242,6 +3269,18 @@ textarea:focus {
   font-size: 14px;
   color: var(--text);
   flex: 1;
+}
+
+.checkout-reason-banner {
+  background: rgba(0, 168, 132, 0.1);
+  border: 1px solid rgba(0, 168, 132, 0.28);
+  color: #065f46;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 10px;
 }
 
 .checkout-notice {

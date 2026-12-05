@@ -57,7 +57,46 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(hh.status, 201);
   assert.equal(hh.data.slug, 'keluarga-harmoni');
 
-  // 2. Dad creates invite link for Mom
+  // 1b. Free plan blocks co-parent invites until upgraded
+  const freeInv = await api('/api/households/keluarga-harmoni/invites', {
+    method: 'POST',
+    token: dadToken,
+    body: { email: 'mom@example.com' }
+  });
+  assert.equal(freeInv.status, 403);
+  assert.equal(freeInv.data.code, 'PLAN_UPGRADE_REQUIRED');
+
+  // 1c. Dummy payment gateway checkout is disabled by default unless ENABLE_DEMO_BILLING=true
+  const checkoutDisabledRes = await api('/api/billing/checkout', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      householdSlug: 'keluarga-harmoni',
+      planKey: 'lifetime',
+      paymentMethod: 'qris'
+    }
+  });
+  assert.equal(checkoutDisabledRes.status, 503);
+
+  process.env.ENABLE_DEMO_BILLING = 'true';
+  const checkoutRes = await api('/api/billing/checkout', {
+    method: 'POST',
+    token: dadToken,
+    body: {
+      householdSlug: 'keluarga-harmoni',
+      planKey: 'lifetime',
+      paymentMethod: 'qris'
+    }
+  });
+  delete process.env.ENABLE_DEMO_BILLING;
+  assert.equal(checkoutRes.status, 201);
+  assert.equal(checkoutRes.data.demo, true);
+  assert.equal(checkoutRes.data.plan, 'lifetime');
+
+  const hhAfter = await api('/api/households/keluarga-harmoni', { token: dadToken });
+  assert.equal(hhAfter.data.household.plan, 'lifetime');
+
+  // 2. Dad creates invite link for Mom (now on Lifetime)
   const inv = await api('/api/households/keluarga-harmoni/invites', {
     method: 'POST',
     token: dadToken,
@@ -162,7 +201,7 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   });
   assert.equal(contactRes.status, 201);
   assert.equal(contactRes.data.ok, true);
-  assert.equal(contactRes.data.forwardTo, 'hafid.setiawan@gmail.com');
+  assert.equal(contactRes.data.forwardTo, undefined);
 
   // 12. Parent requests TV screenshot, TV polls & uploads, parent fetches
   const shotReq = await api(`/api/tvs/${tvId}/screenshot`, {
@@ -217,37 +256,7 @@ test('full multi-user household, invite, TV pairing, timer & lock flow', async (
   assert.equal(pairPhoneRes.status, 201);
   assert.equal(pairPhoneRes.data.tv.deviceType, 'phone');
 
-  // 14. Dummy payment gateway checkout is disabled by default unless ENABLE_DEMO_BILLING=true
-  const checkoutDisabledRes = await api('/api/billing/checkout', {
-    method: 'POST',
-    token: dadToken,
-    body: {
-      householdSlug: 'keluarga-harmoni',
-      planKey: 'lifetime',
-      paymentMethod: 'qris'
-    }
-  });
-  assert.equal(checkoutDisabledRes.status, 503);
-
-  process.env.ENABLE_DEMO_BILLING = 'true';
-  const checkoutRes = await api('/api/billing/checkout', {
-    method: 'POST',
-    token: dadToken,
-    body: {
-      householdSlug: 'keluarga-harmoni',
-      planKey: 'lifetime',
-      paymentMethod: 'qris'
-    }
-  });
-  delete process.env.ENABLE_DEMO_BILLING;
-  assert.equal(checkoutRes.status, 201);
-  assert.equal(checkoutRes.data.demo, true);
-  assert.equal(checkoutRes.data.plan, 'lifetime');
-
-  const hhAfter = await api('/api/households/keluarga-harmoni', { token: momToken });
-  assert.equal(hhAfter.data.household.plan, 'lifetime');
-
-  // 15. Daily scheduled allowance & auto-reset
+  // 14. Daily scheduled allowance & auto-reset
   const schedRes = await api(`/api/tvs/${tvId}/control`, {
     method: 'POST',
     token: dadToken,

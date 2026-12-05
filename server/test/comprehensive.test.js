@@ -194,7 +194,8 @@ test('household creation, validation, rename, invite revoke, join-by-pin, and le
   assert.equal(renamed.status, 200);
   assert.equal(renamed.data.name, 'Rumah Rendra');
 
-  // Create & revoke invite
+  // Create & revoke invite (requires Lifetime)
+  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'rendra-home'").run();
   const inv = await api('/api/households/rendra-home/invites', {
     method: 'POST',
     token: owner,
@@ -278,7 +279,8 @@ test('device pairing validation, pair-check, duplicate code 409, and unpair', as
   assert.equal((await api('/api/tvs/pair-check?code=000000', { token: parent })).status, 404);
   assert.equal((await api('/api/tvs/pair', { method: 'POST', token: parent, body: { code: '123', householdSlug: 'limit-family' } })).status, 400);
 
-  // Pair 2 devices (TV + phone)
+  // Pair 2 devices (TV + phone) on Lifetime
+  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'limit-family'").run();
   const d1 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'TV 1' });
   const d2 = await pairDevice({ token: parent, householdSlug: 'limit-family', name: 'Phone 2', deviceType: 'phone' });
   assert.equal(d2.tv.deviceType, 'phone');
@@ -420,7 +422,8 @@ test('timer banking when TV is offline/sleeping & auto-resume on wake via WebSoc
     assert.equal(sleepRes.data.tv.isMuted, true);
     await sleepMsgPromise;
 
-    // Activity logs recorded
+    // Activity logs recorded (Lifetime feature)
+    db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'timer-family'").run();
     const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
     assert.equal(logsRes.status, 200);
     assert.ok(Array.isArray(logsRes.data.logs));
@@ -561,6 +564,22 @@ test('device activity logs keep 7 days of history and prune logs older than 7 da
     VALUES (?, ?, 'Parent', 'unlock', 'kept 6d log', ?)
   `).run(tv.id, tv.householdId, sixDaysAgo);
 
+  // Free plan blocks 2nd device, logs, and screenshots
+  const freeSecondRes = await api('/api/tvs/pair', {
+    method: 'POST',
+    token: parent,
+    body: { code: '999999', name: 'Second TV', householdSlug: 'logs-home' }
+  });
+  assert.equal(freeSecondRes.status, 403);
+  assert.equal(freeSecondRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+  const freeLogsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
+  assert.equal(freeLogsRes.status, 403);
+  assert.equal(freeLogsRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+  const freeShotRes = await api(`/api/tvs/${tv.id}/screenshot`, { method: 'POST', token: parent });
+  assert.equal(freeShotRes.status, 403);
+  assert.equal(freeShotRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+
+  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'logs-home'").run();
   const logsRes = await api(`/api/tvs/${tv.id}/logs`, { token: parent });
   assert.equal(logsRes.status, 200);
   const details = logsRes.data.logs.map((l) => l.detail);
@@ -615,6 +634,12 @@ test('app usage breakdown stores daily usage, keeps 7 days, and prunes older tha
   assert.equal(upRes.status, 200);
   assert.equal(upRes.data.count, 2);
 
+  // Free plan blocks app usage breakdown
+  const freeUsageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
+  assert.equal(freeUsageRes.status, 403);
+  assert.equal(freeUsageRes.data.code, 'PLAN_UPGRADE_REQUIRED');
+
+  db.prepare("UPDATE households SET plan = 'lifetime' WHERE slug = 'usage-home'").run();
   const usageRes = await api(`/api/tvs/${tv.id}/usage`, { token: parent });
   assert.equal(usageRes.status, 200);
   assert.equal(usageRes.data.days.length, 1);
